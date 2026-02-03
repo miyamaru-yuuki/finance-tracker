@@ -1,6 +1,12 @@
 <?php
 
+use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use Illuminate\Support\Facades\Route;
 
-Route::apiResource('expenses', ExpenseController::class);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('expense-categories', ExpenseCategoryController::class)
+        ->only(['index', 'store', 'update']);
+
+    Route::apiResource('expenses', ExpenseController::class);
+});

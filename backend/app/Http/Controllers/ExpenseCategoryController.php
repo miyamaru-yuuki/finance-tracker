@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreExpenseCategoryRequest;
+use App\Http\Requests\UpdateExpenseCategoryRequest;
+use App\Http\Resources\ExpenseCategoryResource;
+use App\Models\ExpenseCategory;
+use Illuminate\Http\Response;
+use OpenApi\Attributes as OA;
+
+#[OA\Tag(name: 'Expense Categories')]
+class ExpenseCategoryController extends Controller
+{
+    #[OA\Get(
+        path: '/api/expense-categories',
+        summary: 'List expense categories',
+        security: [['sanctum' => []]],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'List of categories',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(ref: '#/components/schemas/ExpenseCategory')
+                        ),
+                    ]
+                )
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function index()
+    {
+        $categories = ExpenseCategory::query()
+            ->where('user_id', auth()->id())
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return ExpenseCategoryResource::collection($categories);
+    }
+
+    #[OA\Post(
+        path: '/api/expense-categories',
+        summary: 'Create expense category',
+        security: [['sanctum' => []]],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCategoryCreateRequest')
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Created',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'data', ref: '#/components/schemas/ExpenseCategory'),
+                    ]
+                )
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Validation error',
+                content: new OA\JsonContent(ref: '#/components/schemas/ValidationError')
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function store(StoreExpenseCategoryRequest $request)
+    {
+        $category = ExpenseCategory::create(array_merge(
+            $request->validated(),
+            [
+                'user_id' => $request->user()->id,
+                'is_active' => true,
+            ]
+        ));
+
+        return (new ExpenseCategoryResource($category))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    #[OA\Patch(
+        path: '/api/expense-categories/{id}',
+        summary: 'Update expense category',
+        security: [['sanctum' => []]],
+        parameters: [
+            new OA\Parameter(
+                name: 'id',
+                in: 'path',
+                required: true,
+                schema: new OA\Schema(type: 'integer', format: 'int64')
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCategoryUpdateRequest')
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Updated',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'data', ref: '#/components/schemas/ExpenseCategory'),
+                    ]
+                )
+            ),
+            new OA\Response(response: 404, description: 'Not found'),
+            new OA\Response(
+                response: 422,
+                description: 'Validation error',
+                content: new OA\JsonContent(ref: '#/components/schemas/ValidationError')
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function update(UpdateExpenseCategoryRequest $request, ExpenseCategory $expenseCategory)
+    {
+        if ($expenseCategory->user_id !== $request->user()->id) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
+
+        $expenseCategory->update($request->validated());
+
+        return new ExpenseCategoryResource($expenseCategory);
+    }
+}

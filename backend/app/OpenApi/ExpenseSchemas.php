@@ -6,13 +6,14 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'Expense',
-    required: ['id', 'spent_on', 'amount', 'category', 'created_at', 'updated_at'],
+    required: ['id', 'spent_at', 'amount', 'expense_category_id', 'created_at', 'updated_at'],
     properties: [
         new OA\Property(property: 'id', type: 'integer', format: 'int64'),
-        new OA\Property(property: 'spent_on', type: 'string', format: 'date'),
-        new OA\Property(property: 'amount', type: 'integer', minimum: 1),
-        new OA\Property(property: 'category', type: 'string', maxLength: 50),
-        new OA\Property(property: 'note', type: 'string', nullable: true, maxLength: 255),
+        new OA\Property(property: 'spent_at', type: 'string', format: 'date'),
+        new OA\Property(property: 'amount', type: 'integer', minimum: 1, example: 1200),
+        new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'category', ref: '#/components/schemas/ExpenseCategory'),
+        new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
         new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
     ]
@@ -22,13 +23,13 @@ class ExpenseSchemas
 }
 
 #[OA\Schema(
-    schema: 'ExpenseCreate',
-    required: ['spent_on', 'amount', 'category'],
+    schema: 'ExpenseCreateRequest',
+    required: ['expense_category_id', 'spent_at', 'amount'],
     properties: [
-        new OA\Property(property: 'spent_on', type: 'string', format: 'date'),
-        new OA\Property(property: 'amount', type: 'integer', minimum: 1),
-        new OA\Property(property: 'category', type: 'string', maxLength: 50),
-        new OA\Property(property: 'note', type: 'string', nullable: true, maxLength: 255),
+        new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64', example: 1),
+        new OA\Property(property: 'spent_at', type: 'string', format: 'date', example: '2026-02-03'),
+        new OA\Property(property: 'amount', type: 'integer', minimum: 1, example: 1500),
+        new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255, example: 'ランチ'),
     ]
 )]
 class ExpenseCreateSchema
@@ -36,13 +37,12 @@ class ExpenseCreateSchema
 }
 
 #[OA\Schema(
-    schema: 'ExpenseUpdate',
-    required: ['spent_on', 'amount', 'category'],
+    schema: 'ExpenseUpdateRequest',
     properties: [
-        new OA\Property(property: 'spent_on', type: 'string', format: 'date'),
+        new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'spent_at', type: 'string', format: 'date'),
         new OA\Property(property: 'amount', type: 'integer', minimum: 1),
-        new OA\Property(property: 'category', type: 'string', maxLength: 50),
-        new OA\Property(property: 'note', type: 'string', nullable: true, maxLength: 255),
+        new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255),
     ]
 )]
 class ExpenseUpdateSchema
@@ -64,5 +64,60 @@ class ExpenseUpdateSchema
     ]
 )]
 class ValidationErrorSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'ExpenseCategory',
+    required: ['id', 'name', 'slug', 'sort_order', 'is_active'],
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'name', type: 'string', maxLength: 50, example: '食費'),
+        new OA\Property(property: 'slug', type: 'string', maxLength: 50, example: 'food'),
+        new OA\Property(property: 'sort_order', type: 'integer', example: 10),
+        new OA\Property(property: 'is_active', type: 'boolean', example: true),
+    ]
+)]
+class ExpenseCategorySchema
+{
+}
+
+#[OA\Schema(
+    schema: 'ExpenseCategoryListResponse',
+    properties: [
+        new OA\Property(
+            property: 'data',
+            type: 'array',
+            items: new OA\Items(ref: '#/components/schemas/ExpenseCategory')
+        ),
+    ]
+)]
+class ExpenseCategoryListResponseSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'ExpenseCategoryCreateRequest',
+    required: ['name', 'slug'],
+    properties: [
+        new OA\Property(property: 'name', type: 'string', maxLength: 50, example: '交通'),
+        new OA\Property(property: 'slug', type: 'string', maxLength: 50, example: 'transport'),
+        new OA\Property(property: 'sort_order', type: 'integer', example: 20),
+    ]
+)]
+class ExpenseCategoryCreateRequestSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'ExpenseCategoryUpdateRequest',
+    properties: [
+        new OA\Property(property: 'name', type: 'string', maxLength: 50),
+        new OA\Property(property: 'slug', type: 'string', maxLength: 50),
+        new OA\Property(property: 'sort_order', type: 'integer'),
+        new OA\Property(property: 'is_active', type: 'boolean'),
+    ]
+)]
+class ExpenseCategoryUpdateRequestSchema
 {
 }

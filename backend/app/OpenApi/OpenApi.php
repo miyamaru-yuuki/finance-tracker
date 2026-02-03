@@ -4,13 +4,12 @@ namespace App\OpenApi;
 
 use OpenApi\Attributes as OA;
 
-#[OA\Info(
-    version: '1.0.0',
-    title: 'Finance Tracker API'
-)]
-#[OA\Server(
-    url: 'http://localhost:8000',
-    description: 'Local development'
+#[OA\Info(title: 'Finance Tracker API', version: '1.1.0')]
+#[OA\SecurityScheme(
+    securityScheme: 'sanctum',
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'Sanctum token'
 )]
 class OpenApi
 {

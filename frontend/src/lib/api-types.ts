@@ -5,6 +5,16 @@
 
 
 export interface paths {
+  "/api/expense-categories": {
+    /** List expense categories */
+    get: operations["c02f60c79921a4408c08bb8d9495a077"];
+    /** Create expense category */
+    post: operations["f84f34546a692790ef59e477cb7e4759"];
+  };
+  "/api/expense-categories/{id}": {
+    /** Update expense category */
+    patch: operations["efe9b407a74792765be7eed481edccc1"];
+  };
   "/api/expenses": {
     /** List expenses */
     get: operations["9b702aa9314d471a9de3a121e5183c88"];
@@ -29,34 +39,76 @@ export interface components {
       /** Format: int64 */
       id: number;
       /** Format: date */
-      spent_on: string;
+      spent_at: string;
+      /** @example 1200 */
       amount: number;
-      category: string;
-      note?: string | null;
+      /** Format: int64 */
+      expense_category_id: number;
+      category?: components["schemas"]["ExpenseCategory"];
+      memo?: string | null;
       /** Format: date-time */
       created_at: string;
       /** Format: date-time */
       updated_at: string;
     };
-    ExpenseCreate: {
-      /** Format: date */
-      spent_on: string;
+    ExpenseCreateRequest: {
+      /**
+       * Format: int64
+       * @example 1
+       */
+      expense_category_id: number;
+      /**
+       * Format: date
+       * @example 2026-02-03
+       */
+      spent_at: string;
+      /** @example 1500 */
       amount: number;
-      category: string;
-      note?: string | null;
+      /** @example ランチ */
+      memo?: string | null;
     };
-    ExpenseUpdate: {
+    ExpenseUpdateRequest: {
+      /** Format: int64 */
+      expense_category_id?: number;
       /** Format: date */
-      spent_on: string;
-      amount: number;
-      category: string;
-      note?: string | null;
+      spent_at?: string;
+      amount?: number;
+      memo?: string | null;
     };
     ValidationError: {
       message?: string;
       errors?: {
         [key: string]: string[];
       };
+    };
+    ExpenseCategory: {
+      /** Format: int64 */
+      id: number;
+      /** @example 食費 */
+      name: string;
+      /** @example food */
+      slug: string;
+      /** @example 10 */
+      sort_order: number;
+      /** @example true */
+      is_active: boolean;
+    };
+    ExpenseCategoryListResponse: {
+      data?: components["schemas"]["ExpenseCategory"][];
+    };
+    ExpenseCategoryCreateRequest: {
+      /** @example 交通 */
+      name: string;
+      /** @example transport */
+      slug: string;
+      /** @example 20 */
+      sort_order?: number;
+    };
+    ExpenseCategoryUpdateRequest: {
+      name?: string;
+      slug?: string;
+      sort_order?: number;
+      is_active?: boolean;
     };
   };
   responses: never;
@@ -72,6 +124,88 @@ export type external = Record<string, never>;
 
 export interface operations {
 
+  /** List expense categories */
+  c02f60c79921a4408c08bb8d9495a077: {
+    responses: {
+      /** @description List of categories */
+      200: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["ExpenseCategory"][];
+          };
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+    };
+  };
+  /** Create expense category */
+  f84f34546a692790ef59e477cb7e4759: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExpenseCategoryCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["ExpenseCategory"];
+          };
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Validation error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ValidationError"];
+        };
+      };
+    };
+  };
+  /** Update expense category */
+  efe9b407a74792765be7eed481edccc1: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExpenseCategoryUpdateRequest"];
+      };
+    };
+    responses: {
+      /** @description Updated */
+      200: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["ExpenseCategory"];
+          };
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not found */
+      404: {
+        content: never;
+      };
+      /** @description Validation error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ValidationError"];
+        };
+      };
+    };
+  };
   /** List expenses */
   "9b702aa9314d471a9de3a121e5183c88": {
     responses: {
@@ -83,13 +217,17 @@ export interface operations {
           };
         };
       };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
     };
   };
   /** Create expense */
   a764a04e6d047ab02a68f06c706e67f3: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ExpenseCreate"];
+        "application/json": components["schemas"]["ExpenseCreateRequest"];
       };
     };
     responses: {
@@ -100,6 +238,10 @@ export interface operations {
             data?: components["schemas"]["Expense"];
           };
         };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
       };
       /** @description Validation error */
       422: {
@@ -125,6 +267,10 @@ export interface operations {
           };
         };
       };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
       /** @description Not found */
       404: {
         content: never;
@@ -143,6 +289,10 @@ export interface operations {
       204: {
         content: never;
       };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
       /** @description Not found */
       404: {
         content: never;
@@ -158,7 +308,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ExpenseUpdate"];
+        "application/json": components["schemas"]["ExpenseUpdateRequest"];
       };
     };
     responses: {
@@ -169,6 +319,10 @@ export interface operations {
             data?: components["schemas"]["Expense"];
           };
         };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
       };
       /** @description Not found */
       404: {

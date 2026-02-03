@@ -16,10 +16,11 @@ class ExpenseResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'spent_on' => $this->spent_on->toDateString(),
+            'spent_at' => $this->spent_on->toDateString(),
             'amount' => $this->amount,
-            'category' => $this->category,
-            'note' => $this->note,
+            'expense_category_id' => $this->expense_category_id,
+            'category' => new ExpenseCategoryResource($this->whenLoaded('expenseCategory')),
+            'memo' => $this->note,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];
