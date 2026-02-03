@@ -5,6 +5,15 @@
 - フロントエンド: `cd frontend && npm run dev` (デフォルト `http://localhost:3000`)
 - フロントとAPIのホスト/ポートが異なる場合は、フロント側で `NEXT_PUBLIC_API_BASE_URL` を設定してください。
 
+## OpenAPI / Swagger
+- Swagger UI: `http://localhost:8000/docs`
+- OpenAPI JSON: `http://localhost:8000/docs/openapi.json`
+- 生成: `cd backend && php artisan l5-swagger:generate`（`storage/api-docs/openapi.json` に出力）
+
+### Next.js 型生成
+- 依存追加（ネット接続時）: `cd frontend && npm install --save-dev openapi-typescript`
+- 型生成: `npm run gen:api`（`src/lib/api-types.ts` に出力）
+
 ## API (Laravel)
 `Route::apiResource('expenses', ExpenseController::class);`
 

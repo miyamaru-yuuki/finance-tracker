@@ -25,20 +25,10 @@ import {
   Textarea,
   useToast,
 } from "./ui-kit";
+import { Expense, ValidationError } from "../../lib/api-types";
+import { createExpense, deleteExpense, listExpenses, updateExpense } from "../../lib/api";
 
-type Expense = {
-  id: number;
-  spent_on: string;
-  amount: number;
-  category: string;
-  note: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-type Errors = Record<string, string[]>;
-
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+type Errors = ValidationError["errors"] | undefined;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -68,10 +58,9 @@ export default function ExpensesPage() {
   const fetchExpenses = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${apiBase}/api/expenses`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`一覧取得に失敗しました (${res.status})`);
-      const body = await res.json();
-      setExpenses(body.data ?? []);
+      const { data, error } = await listExpenses();
+      if (error) throw new Error(error.message ?? "一覧取得に失敗しました");
+      setExpenses(data ?? []);
     } catch (e: any) {
       addToast({ variant: "destructive", title: "取得エラー", description: e.message });
     } finally {
@@ -93,20 +82,15 @@ export default function ExpensesPage() {
       note: createForm.note || null,
     };
 
-    const res = await fetch(`${apiBase}/api/expenses`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const { error } = await createExpense(payload);
 
-    if (res.status === 422) {
-      const body = await res.json();
-      setCreateErrors(body.errors ?? {});
+    if (error?.status === 422) {
+      setCreateErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
       return;
     }
-    if (!res.ok) {
-      addToast({ variant: "destructive", title: "作成失敗", description: `code ${res.status}` });
+    if (error) {
+      addToast({ variant: "destructive", title: "作成失敗", description: `code ${error.status}` });
       return;
     }
 
@@ -138,24 +122,19 @@ export default function ExpensesPage() {
       note: editForm.note || null,
     };
 
-    const res = await fetch(`${apiBase}/api/expenses/${editing.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const { error } = await updateExpense(editing.id, payload);
 
-    if (res.status === 422) {
-      const body = await res.json();
-      setEditErrors(body.errors ?? {});
+    if (error?.status === 422) {
+      setEditErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
       return;
     }
-    if (res.status === 404) {
+    if (error?.status === 404) {
       addToast({ variant: "destructive", title: "更新失敗", description: "対象が見つかりません" });
       return;
     }
-    if (!res.ok) {
-      addToast({ variant: "destructive", title: "更新失敗", description: `code ${res.status}` });
+    if (error) {
+      addToast({ variant: "destructive", title: "更新失敗", description: `code ${error.status}` });
       return;
     }
 
@@ -169,13 +148,13 @@ export default function ExpensesPage() {
     const ok = window.confirm("削除してよいですか？");
     if (!ok) return;
 
-    const res = await fetch(`${apiBase}/api/expenses/${id}`, { method: "DELETE" });
-    if (res.status === 404) {
+    const { error } = await deleteExpense(id);
+    if (error?.status === 404) {
       addToast({ variant: "destructive", title: "削除失敗", description: "対象が見つかりません" });
       return;
     }
-    if (!res.ok) {
-      addToast({ variant: "destructive", title: "削除失敗", description: `code ${res.status}` });
+    if (error) {
+      addToast({ variant: "destructive", title: "削除失敗", description: `code ${error.status}` });
       return;
     }
 
