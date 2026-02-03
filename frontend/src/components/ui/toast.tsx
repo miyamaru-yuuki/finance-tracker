@@ -18,6 +18,11 @@ const ToastContext = React.createContext<ToastContextValue | undefined>(undefine
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<Toast[]>([]);
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const addToast = React.useCallback((toast: Omit<Toast, "id">) => {
     const id = Date.now() + Math.random();
@@ -30,26 +35,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      {createPortal(
-        <div className="fixed right-4 top-4 z-50 flex w-full max-w-sm flex-col gap-3">
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm transition ${
-                toast.variant === "destructive"
-                  ? "border-red-200 bg-white text-red-700"
-                  : "border-slate-200 bg-white text-slate-900"
-              }`}
-            >
-              {toast.title && <p className="text-sm font-semibold">{toast.title}</p>}
-              {toast.description && (
-                <p className="text-sm text-slate-600">{toast.description}</p>
-              )}
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {mounted &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed right-4 top-4 z-50 flex w-full max-w-sm flex-col gap-3">
+            {toasts.map((toast) => (
+              <div
+                key={toast.id}
+                className={`rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm transition ${
+                  toast.variant === "destructive"
+                    ? "border-red-200 bg-white text-red-700"
+                    : "border-slate-200 bg-white text-slate-900"
+                }`}
+              >
+                {toast.title && <p className="text-sm font-semibold">{toast.title}</p>}
+                {toast.description && (
+                  <p className="text-sm text-slate-600">{toast.description}</p>
+                )}
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
     </ToastContext.Provider>
   );
 }

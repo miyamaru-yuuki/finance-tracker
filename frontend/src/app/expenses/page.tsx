@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -53,24 +53,23 @@ export default function ExpensesPage() {
   const [editing, setEditing] = useState<Expense | null>(null);
   const [editOpen, setEditOpen] = useState(false);
 
-  const isEditing = useMemo(() => editing !== null, [editing]);
-
-  const fetchExpenses = async () => {
+  const fetchExpenses = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await listExpenses();
       if (error) throw new Error(error.message ?? "一覧取得に失敗しました");
       setExpenses(data ?? []);
-    } catch (e: any) {
-      addToast({ variant: "destructive", title: "取得エラー", description: e.message });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "一覧の取得に失敗しました";
+      addToast({ variant: "destructive", title: "取得エラー", description: message });
     } finally {
       setLoading(false);
     }
-  };
+  }, [addToast]);
 
   useEffect(() => {
     fetchExpenses();
-  }, []);
+  }, [fetchExpenses]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

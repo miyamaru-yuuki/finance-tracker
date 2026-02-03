@@ -55,10 +55,9 @@ export interface components {
     ValidationError: {
       message?: string;
       errors?: {
-        [key: string]: [object Object];
+        [key: string]: string[];
       };
     };
-    ValidationErrorSchema: string[];
   };
   responses: never;
   parameters: never;
