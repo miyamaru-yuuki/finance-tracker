@@ -46,15 +46,22 @@ export function DropdownMenuTrigger({
   if (!ctx) throw new Error("DropdownMenuTrigger must be used within DropdownMenu");
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       className={className}
       onClick={() => ctx.setOpen(!ctx.open)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          ctx.setOpen(!ctx.open);
+        }
+      }}
       aria-haspopup="menu"
       aria-expanded={ctx.open}
     >
       {children}
-    </button>
+    </div>
   );
 }
 
