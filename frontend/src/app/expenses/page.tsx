@@ -108,8 +108,13 @@ export default function ExpensesPage() {
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateErrors({});
-    if (!createForm.expense_category_id) {
-      addToast({ variant: "destructive", title: "カテゴリ未設定", description: "先にカテゴリを追加してください" });
+    const missing: Record<string, string[]> = {};
+    if (!createForm.spent_at) missing.spent_at = ["必須項目です"];
+    if (!createForm.amount) missing.amount = ["必須項目です"];
+    if (!createForm.expense_category_id) missing.expense_category_id = ["必須項目です"];
+    if (Object.keys(missing).length > 0) {
+      setCreateErrors(missing);
+      addToast({ variant: "destructive", title: "入力エラー", description: "必須項目を入力してください" });
       return;
     }
     const payload = {
@@ -157,6 +162,15 @@ export default function ExpensesPage() {
     e.preventDefault();
     if (!editing) return;
     setEditErrors({});
+    const missing: Record<string, string[]> = {};
+    if (!editForm.spent_at) missing.spent_at = ["必須項目です"];
+    if (!editForm.amount) missing.amount = ["必須項目です"];
+    if (!editForm.expense_category_id) missing.expense_category_id = ["必須項目です"];
+    if (Object.keys(missing).length > 0) {
+      setEditErrors(missing);
+      addToast({ variant: "destructive", title: "入力エラー", description: "必須項目を入力してください" });
+      return;
+    }
     const payload = {
       spent_at: editForm.spent_at,
       amount: Number(editForm.amount),
