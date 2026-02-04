@@ -9,7 +9,6 @@ import {
 } from "./api-types";
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-const apiToken = process.env.NEXT_PUBLIC_API_TOKEN;
 
 type ApiError =
   | { status: 404; message: string }
@@ -17,16 +16,26 @@ type ApiError =
   | { status: 401; message: string }
   | { status: number; message: string };
 
+function getXsrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function apiFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<{ data?: T; error?: ApiError }> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const xsrf = method !== "GET" ? getXsrfToken() : null;
+
   const res = await fetch(`${apiBase}${path}`, {
     headers: {
       "Content-Type": "application/json",
-      ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+      ...(xsrf ? { "X-XSRF-TOKEN": xsrf } : {}),
       ...(init?.headers || {}),
     },
+    credentials: "include",
     ...init,
   });
 
@@ -50,6 +59,28 @@ async function apiFetch<T>(
   }
 
   return { error: { status: res.status, message: json.message ?? res.statusText } };
+}
+
+export async function fetchCsrfCookie() {
+  await fetch(`${apiBase}/sanctum/csrf-cookie`, {
+    credentials: "include",
+  });
+}
+
+export async function login(email: string, password: string) {
+  await fetchCsrfCookie();
+  return apiFetch<{ id: number; email: string; name: string }>("/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function logout() {
+  return apiFetch<undefined>("/logout", { method: "POST" });
+}
+
+export async function fetchMe() {
+  return apiFetch<{ id: number; email: string; name: string }>("/api/me");
 }
 
 export async function listExpenses() {

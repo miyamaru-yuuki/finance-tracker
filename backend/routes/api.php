@@ -2,9 +2,12 @@
 
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('me', [AuthController::class, 'me']);
+
     Route::apiResource('expense-categories', ExpenseCategoryController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 

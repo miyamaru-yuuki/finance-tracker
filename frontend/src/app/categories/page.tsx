@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Badge,
   Button,
@@ -24,6 +25,7 @@ import { ExpenseCategory, ValidationError } from "../../lib/api-types";
 import {
   createExpenseCategory,
   deleteExpenseCategory,
+  fetchMe,
   listExpenseCategories,
   updateExpenseCategory,
 } from "../../lib/api";
@@ -33,6 +35,7 @@ type Errors = ValidationError["errors"] | undefined;
 const slugRegex = /^[a-z0-9_]+$/;
 
 export default function CategoriesPage() {
+  const router = useRouter();
   const { addToast } = useToast();
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +55,7 @@ export default function CategoriesPage() {
     slug: "",
     sort_order: "",
   });
+  const [authChecked, setAuthChecked] = useState(false);
 
   const fetchCategories = useCallback(async () => {
     setLoading(true);
@@ -72,8 +76,20 @@ export default function CategoriesPage() {
   }, [addToast]);
 
   useEffect(() => {
+    (async () => {
+      const { error } = await fetchMe();
+      if (error?.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setAuthChecked(true);
+    })();
+  }, [router]);
+
+  useEffect(() => {
+    if (!authChecked) return;
     fetchCategories();
-  }, [fetchCategories]);
+  }, [authChecked, fetchCategories]);
 
   const resetCreateForm = () => {
     setCreateForm({ name: "", slug: "", sort_order: String(categories.length + 1) });

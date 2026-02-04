@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web();
         $middleware->api();
+        // Enable stateful API auth for Sanctum SPA cookie flow
+        $middleware->statefulApi();
         $middleware->alias([
             'auth' => \App\Http\Middleware\Authenticate::class,
         ]);

@@ -11,6 +11,13 @@ class ExpenseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Make seeding idempotent for local dev
+        if ($existing = User::where('email', 'demo@example.com')->first()) {
+            $existing->expenses()->delete();
+            $existing->expenseCategories()->delete();
+            $existing->delete();
+        }
+
         $user = User::factory()->create([
             'name' => 'Demo User',
             'email' => 'demo@example.com',

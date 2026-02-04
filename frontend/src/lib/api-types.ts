@@ -5,6 +5,18 @@
 
 
 export interface paths {
+  "/login": {
+    /** Login (SPA cookie) */
+    post: operations["2dd578ff7aba2721293dac66833b27d1"];
+  };
+  "/logout": {
+    /** Logout (invalidate session) */
+    post: operations["68a6108af04af5e3bc1ea68a6c6f1299"];
+  };
+  "/api/me": {
+    /** Get current user */
+    get: operations["9d9bc556f927575aa492a88c28fe5908"];
+  };
   "/api/expense-categories": {
     /** List expense categories */
     get: operations["c02f60c79921a4408c08bb8d9495a077"];
@@ -12,6 +24,8 @@ export interface paths {
     post: operations["f84f34546a692790ef59e477cb7e4759"];
   };
   "/api/expense-categories/{id}": {
+    /** Delete expense category */
+    delete: operations["d303f63da4b3f77cf03b6547a6e8f018"];
     /** Update expense category */
     patch: operations["efe9b407a74792765be7eed481edccc1"];
   };
@@ -110,6 +124,17 @@ export interface components {
       sort_order?: number;
       is_active?: boolean;
     };
+    User: {
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** Format: email */
+      email: string;
+      /** Format: date-time */
+      created_at?: string | null;
+      /** Format: date-time */
+      updated_at?: string | null;
+    };
   };
   responses: never;
   parameters: never;
@@ -124,6 +149,59 @@ export type external = Record<string, never>;
 
 export interface operations {
 
+  /** Login (SPA cookie) */
+  "2dd578ff7aba2721293dac66833b27d1": {
+    requestBody: {
+      content: {
+        "application/json": {
+          /** Format: email */
+          email: string;
+          /** Format: password */
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Authenticated */
+      200: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["User"];
+          };
+        };
+      };
+      /** @description Invalid credentials */
+      422: {
+        content: never;
+      };
+    };
+  };
+  /** Logout (invalidate session) */
+  "68a6108af04af5e3bc1ea68a6c6f1299": {
+    responses: {
+      /** @description Logged out */
+      204: {
+        content: never;
+      };
+    };
+  };
+  /** Get current user */
+  "9d9bc556f927575aa492a88c28fe5908": {
+    responses: {
+      /** @description Authenticated user */
+      200: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["User"];
+          };
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+    };
+  };
   /** List expense categories */
   c02f60c79921a4408c08bb8d9495a077: {
     responses: {
@@ -166,6 +244,32 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ValidationError"];
         };
+      };
+    };
+  };
+  /** Delete expense category */
+  d303f63da4b3f77cf03b6547a6e8f018: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** @description Deleted */
+      204: {
+        content: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        content: never;
+      };
+      /** @description Not found */
+      404: {
+        content: never;
+      };
+      /** @description Cannot delete because expenses exist */
+      422: {
+        content: never;
       };
     };
   };

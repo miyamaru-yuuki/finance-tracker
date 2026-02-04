@@ -16,7 +16,7 @@ class ExpenseCategoryController extends Controller
     #[OA\Get(
         path: '/api/expense-categories',
         summary: 'List expense categories',
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         responses: [
             new OA\Response(
                 response: 200,
@@ -48,7 +48,7 @@ class ExpenseCategoryController extends Controller
     #[OA\Post(
         path: '/api/expense-categories',
         summary: 'Create expense category',
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCategoryCreateRequest')
@@ -89,7 +89,7 @@ class ExpenseCategoryController extends Controller
     #[OA\Patch(
         path: '/api/expense-categories/{id}',
         summary: 'Update expense category',
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         parameters: [
             new OA\Parameter(
                 name: 'id',
@@ -135,7 +135,7 @@ class ExpenseCategoryController extends Controller
     #[OA\Delete(
         path: '/api/expense-categories/{id}',
         summary: 'Delete expense category',
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         parameters: [
             new OA\Parameter(
                 name: 'id',

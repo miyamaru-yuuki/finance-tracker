@@ -17,7 +17,7 @@ class ExpenseController extends Controller
         path: '/api/expenses',
         summary: 'List expenses',
         tags: ['Expenses'],
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         responses: [
             new OA\Response(
                 response: 200,
@@ -51,7 +51,7 @@ class ExpenseController extends Controller
         path: '/api/expenses',
         summary: 'Create expense',
         tags: ['Expenses'],
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCreateRequest')
@@ -101,7 +101,7 @@ class ExpenseController extends Controller
         path: '/api/expenses/{id}',
         summary: 'Get expense detail',
         tags: ['Expenses'],
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         parameters: [
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer', format: 'int64'))
         ],
@@ -130,7 +130,7 @@ class ExpenseController extends Controller
         path: '/api/expenses/{id}',
         summary: 'Update expense',
         tags: ['Expenses'],
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         parameters: [
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer', format: 'int64'))
         ],
@@ -198,7 +198,7 @@ class ExpenseController extends Controller
         path: '/api/expenses/{id}',
         summary: 'Delete expense',
         tags: ['Expenses'],
-        security: [['sanctum' => []]],
+        security: [['cookieAuth' => []]],
         parameters: [
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer', format: 'int64'))
         ],

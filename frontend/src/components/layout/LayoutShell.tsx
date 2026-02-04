@@ -3,7 +3,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logout } from "../../lib/api";
 
 type NavItem = {
   label: string;
@@ -20,7 +21,9 @@ const navItems: NavItem[] = [
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const items = useMemo(
     () =>
@@ -30,6 +33,16 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       }),
     [pathname],
   );
+
+  const handleLogout = async () => {
+    try {
+      setLoggingOut(true);
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      router.push("/login");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 md:pl-64">
@@ -76,6 +89,15 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               ),
             )}
           </nav>
+          <div className="px-3 pb-6">
+            <button
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="flex w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              {loggingOut ? "ログアウト中..." : "ログアウト"}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -157,6 +179,18 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     ),
                   )}
                 </nav>
+                <div className="px-3 py-3">
+                  <button
+                    onClick={() => {
+                      setOpen(false);
+                      handleLogout();
+                    }}
+                    disabled={loggingOut}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    {loggingOut ? "ログアウト中..." : "ログアウト"}
+                  </button>
+                </div>
               </div>
             </div>
           )}

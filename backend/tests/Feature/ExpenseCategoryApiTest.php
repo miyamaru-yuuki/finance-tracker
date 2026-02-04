@@ -111,7 +111,7 @@ class ExpenseCategoryApiTest extends TestCase
         $this->authenticate();
         $category = ExpenseCategory::factory()->for($this->user, 'user')->create();
         // attach expense
-        \App\Models\Expense::factory()->for($this->user, 'user')->for($category, 'category')->create();
+        \App\Models\Expense::factory()->for($this->user, 'user')->for($category, 'expenseCategory')->create();
 
         $this->deleteJson("/api/expense-categories/{$category->id}")
             ->assertStatus(422);

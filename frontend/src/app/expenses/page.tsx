@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Badge,
   Button,
@@ -29,6 +30,7 @@ import { Expense, ExpenseCategory, ValidationError } from "../../lib/api-types";
 import {
   createExpense,
   deleteExpense,
+  fetchMe,
   listExpenseCategories,
   listExpenses,
   updateExpense,
@@ -39,10 +41,12 @@ type Errors = ValidationError["errors"] | undefined;
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ExpensesPage() {
+  const router = useRouter();
   const { addToast } = useToast();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [activeCategories, setActiveCategories] = useState<ExpenseCategory[]>([]);
+  const [authChecked, setAuthChecked] = useState(false);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,10 +83,6 @@ export default function ExpensesPage() {
     }
   }, [addToast]);
 
-  useEffect(() => {
-    fetchExpenses();
-  }, [fetchExpenses]);
-
   const fetchCategories = useCallback(async () => {
     setLoadingCategories(true);
     setCategoriesError(null);
@@ -105,8 +105,21 @@ export default function ExpensesPage() {
   }, [addToast]);
 
   useEffect(() => {
+    (async () => {
+      const { error } = await fetchMe();
+      if (error?.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setAuthChecked(true);
+    })();
+  }, [router]);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    fetchExpenses();
     fetchCategories();
-  }, [fetchCategories]);
+  }, [authChecked, fetchCategories, fetchExpenses]);
 
   useEffect(() => {
     if (activeCategories.length === 0) return;

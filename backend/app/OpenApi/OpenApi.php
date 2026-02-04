@@ -6,10 +6,11 @@ use OpenApi\Attributes as OA;
 
 #[OA\Info(title: 'Finance Tracker API', version: '1.1.0')]
 #[OA\SecurityScheme(
-    securityScheme: 'sanctum',
-    type: 'http',
-    scheme: 'bearer',
-    bearerFormat: 'Sanctum token'
+    securityScheme: 'cookieAuth',
+    type: 'apiKey',
+    in: 'cookie',
+    name: 'laravel_session',
+    description: 'Authenticated via Laravel Sanctum SPA cookie'
 )]
 class OpenApi
 {
