@@ -26,19 +26,20 @@ class ExpenseCategoryApiTest extends TestCase
         Sanctum::actingAs($this->user);
     }
 
-    public function test_can_list_active_categories_sorted(): void
+    public function test_can_list_categories_including_inactive_sorted(): void
     {
         $this->authenticate();
         $c3 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => 'カフェ', 'slug' => 'cafe', 'sort_order' => 30]);
         $c1 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => '食費', 'slug' => 'food', 'sort_order' => 10]);
-        ExpenseCategory::factory()->for($this->user, 'user')->inactive()->create(['name' => '古い', 'slug' => 'old', 'sort_order' => 5]);
+        $inactive = ExpenseCategory::factory()->for($this->user, 'user')->inactive()->create(['name' => '古い', 'slug' => 'old', 'sort_order' => 5]);
         $c2 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => '交通', 'slug' => 'transport', 'sort_order' => 20]);
 
         $response = $this->getJson('/api/expense-categories');
 
         $response->assertOk();
         $names = array_column($response->json('data'), 'name');
-        $this->assertSame(['食費', '交通', 'カフェ'], $names);
+        $this->assertSame(['古い', '食費', '交通', 'カフェ'], $names);
+        $this->assertSame([false, true, true, true], array_column($response->json('data'), 'is_active'));
     }
 
     public function test_slug_is_unique_per_user(): void
@@ -92,5 +93,38 @@ class ExpenseCategoryApiTest extends TestCase
             'is_active' => false,
             'name' => '新しい名前',
         ]);
+    }
+
+    public function test_can_delete_own_category_without_expenses(): void
+    {
+        $this->authenticate();
+        $category = ExpenseCategory::factory()->for($this->user, 'user')->create();
+
+        $this->deleteJson("/api/expense-categories/{$category->id}")
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing('expense_categories', ['id' => $category->id]);
+    }
+
+    public function test_cannot_delete_category_with_expenses(): void
+    {
+        $this->authenticate();
+        $category = ExpenseCategory::factory()->for($this->user, 'user')->create();
+        // attach expense
+        \App\Models\Expense::factory()->for($this->user, 'user')->for($category, 'category')->create();
+
+        $this->deleteJson("/api/expense-categories/{$category->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('expense_categories', ['id' => $category->id]);
+    }
+
+    public function test_user_cannot_delete_other_users_category(): void
+    {
+        $this->authenticate();
+        $foreignCategory = ExpenseCategory::factory()->create();
+
+        $this->deleteJson("/api/expense-categories/{$foreignCategory->id}")
+            ->assertNotFound();
     }
 }

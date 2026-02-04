@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateExpenseCategoryRequest;
 use App\Http\Resources\ExpenseCategoryResource;
 use App\Models\ExpenseCategory;
 use Illuminate\Http\Response;
+use Illuminate\Http\JsonResponse;
 use OpenApi\Attributes as OA;
 
 #[OA\Tag(name: 'Expense Categories')]
@@ -37,7 +38,6 @@ class ExpenseCategoryController extends Controller
     {
         $categories = ExpenseCategory::query()
             ->where('user_id', auth()->id())
-            ->where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -130,5 +130,41 @@ class ExpenseCategoryController extends Controller
         $expenseCategory->update($request->validated());
 
         return new ExpenseCategoryResource($expenseCategory);
+    }
+
+    #[OA\Delete(
+        path: '/api/expense-categories/{id}',
+        summary: 'Delete expense category',
+        security: [['sanctum' => []]],
+        parameters: [
+            new OA\Parameter(
+                name: 'id',
+                in: 'path',
+                required: true,
+                schema: new OA\Schema(type: 'integer', format: 'int64')
+            ),
+        ],
+        responses: [
+            new OA\Response(response: 204, description: 'Deleted'),
+            new OA\Response(response: 404, description: 'Not found'),
+            new OA\Response(response: 422, description: 'Cannot delete because expenses exist'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function destroy(ExpenseCategory $expenseCategory): JsonResponse
+    {
+        if ($expenseCategory->user_id !== auth()->id()) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
+
+        if ($expenseCategory->expenses()->exists()) {
+            return response()->json([
+                'message' => 'This category has related expenses and cannot be deleted.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $expenseCategory->delete();
+
+        return response()->json([], Response::HTTP_NO_CONTENT);
     }
 }

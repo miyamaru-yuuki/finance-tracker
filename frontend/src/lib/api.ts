@@ -1,6 +1,8 @@
 import {
   Expense,
   ExpenseCategory,
+  ExpenseCategoryCreateRequest,
+  ExpenseCategoryUpdateRequest,
   ExpenseCreateRequest,
   ExpenseUpdateRequest,
   ValidationError,
@@ -74,4 +76,25 @@ export async function deleteExpense(id: number) {
 
 export async function listExpenseCategories() {
   return apiFetch<ExpenseCategory[]>("/api/expense-categories");
+}
+
+export async function createExpenseCategory(payload: ExpenseCategoryCreateRequest) {
+  return apiFetch<ExpenseCategory>("/api/expense-categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateExpenseCategory(
+  id: number,
+  payload: ExpenseCategoryUpdateRequest,
+) {
+  return apiFetch<ExpenseCategory>(`/api/expense-categories/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteExpenseCategory(id: number) {
+  return apiFetch<undefined>(`/api/expense-categories/${id}`, { method: "DELETE" });
 }

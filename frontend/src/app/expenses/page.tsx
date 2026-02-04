@@ -42,10 +42,14 @@ export default function ExpensesPage() {
   const { addToast } = useToast();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
+  const [activeCategories, setActiveCategories] = useState<ExpenseCategory[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [createErrors, setCreateErrors] = useState<Errors>({});
   const [editErrors, setEditErrors] = useState<Errors>({});
+  const [saving, setSaving] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [createForm, setCreateForm] = useState({
     spent_at: today(),
     amount: "",
@@ -81,13 +85,20 @@ export default function ExpensesPage() {
 
   const fetchCategories = useCallback(async () => {
     setLoadingCategories(true);
+    setCategoriesError(null);
     try {
       const { data, error } = await listExpenseCategories();
       if (error) throw new Error(error.message ?? "カテゴリの取得に失敗しました");
-      setCategories(data ?? []);
+      const sorted = (data ?? []).slice().sort((a, b) => {
+        if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
+        return a.sort_order - b.sort_order;
+      });
+      setCategories(sorted);
+      setActiveCategories(sorted.filter((c) => c.is_active));
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "カテゴリの取得に失敗しました";
       addToast({ variant: "destructive", title: "取得エラー", description: message });
+      setCategoriesError(message);
     } finally {
       setLoadingCategories(false);
     }
@@ -98,12 +109,12 @@ export default function ExpensesPage() {
   }, [fetchCategories]);
 
   useEffect(() => {
-    if (categories.length === 0) return;
+    if (activeCategories.length === 0) return;
     setCreateForm((prev) => ({
       ...prev,
-      expense_category_id: prev.expense_category_id || String(categories[0].id),
+      expense_category_id: prev.expense_category_id || String(activeCategories[0].id),
     }));
-  }, [categories]);
+  }, [activeCategories]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,6 +123,11 @@ export default function ExpensesPage() {
     if (!createForm.spent_at) missing.spent_at = ["必須項目です"];
     if (!createForm.amount) missing.amount = ["必須項目です"];
     if (!createForm.expense_category_id) missing.expense_category_id = ["必須項目です"];
+    const amountNum = Number(createForm.amount);
+    if (Number.isNaN(amountNum) || !Number.isFinite(amountNum)) missing.amount = ["数値を入力してください"];
+    if (amountNum < 1) missing.amount = ["1以上の金額を入力してください"];
+    if (!Number.isInteger(amountNum)) missing.amount = ["整数で入力してください"];
+    if (createForm.memo && createForm.memo.length > 255) missing.memo = ["255文字以内で入力してください"];
     if (Object.keys(missing).length > 0) {
       setCreateErrors(missing);
       addToast({ variant: "destructive", title: "入力エラー", description: "必須項目を入力してください" });
@@ -124,7 +140,9 @@ export default function ExpensesPage() {
       memo: createForm.memo || null,
     };
 
+    setSaving(true);
     const { error } = await createExpense(payload);
+    setSaving(false);
 
     if (error?.status === 422) {
       setCreateErrors(error.errors);
@@ -139,11 +157,11 @@ export default function ExpensesPage() {
     setCreateForm({
       spent_at: today(),
       amount: "",
-      expense_category_id: categories[0]?.id ? String(categories[0].id) : "",
+      expense_category_id: activeCategories[0]?.id ? String(activeCategories[0].id) : "",
       memo: "",
     });
     await fetchExpenses();
-    addToast({ title: "追加しました" });
+    addToast({ title: "Saved" });
   };
 
   const openEdit = (expense: Expense) => {
@@ -166,6 +184,11 @@ export default function ExpensesPage() {
     if (!editForm.spent_at) missing.spent_at = ["必須項目です"];
     if (!editForm.amount) missing.amount = ["必須項目です"];
     if (!editForm.expense_category_id) missing.expense_category_id = ["必須項目です"];
+    const amountNum = Number(editForm.amount);
+    if (Number.isNaN(amountNum) || !Number.isFinite(amountNum)) missing.amount = ["数値を入力してください"];
+    if (amountNum < 1) missing.amount = ["1以上の金額を入力してください"];
+    if (!Number.isInteger(amountNum)) missing.amount = ["整数で入力してください"];
+    if (editForm.memo && editForm.memo.length > 255) missing.memo = ["255文字以内で入力してください"];
     if (Object.keys(missing).length > 0) {
       setEditErrors(missing);
       addToast({ variant: "destructive", title: "入力エラー", description: "必須項目を入力してください" });
@@ -178,7 +201,9 @@ export default function ExpensesPage() {
       memo: editForm.memo || null,
     };
 
+    setUpdating(true);
     const { error } = await updateExpense(editing.id, payload);
+    setUpdating(false);
 
     if (error?.status === 422) {
       setEditErrors(error.errors);
@@ -197,7 +222,7 @@ export default function ExpensesPage() {
     await fetchExpenses();
     setEditOpen(false);
     setEditing(null);
-    addToast({ title: "更新しました" });
+    addToast({ title: "Saved" });
   };
 
   const handleDelete = async (id: number) => {
@@ -221,96 +246,141 @@ export default function ExpensesPage() {
   const fieldError = (errors: Errors, key: string) => errors?.[key]?.[0];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-white text-slate-900">
-      <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-12">
-        <header className="space-y-3">
-          <p className="text-sm font-semibold text-slate-500">Laravel API × Next.js × SQLite</p>
-          <h1 className="text-3xl font-bold tracking-tight">Expenses Dashboard</h1>
-          <p className="text-sm text-slate-600">
-            shadcn風のUIで、支出の追加・一覧・編集・削除をシンプルに操作できます。
-          </p>
-        </header>
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 text-slate-900">
+      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="space-y-6">
+          <header className="space-y-3">
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              ファイナンストラッカー
+            </span>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900">支出</h1>
+              <p className="text-sm text-slate-600">
+                支出をスマートに記録。カテゴリと日付を選んで「保存」を押すだけです。
+              </p>
+            </div>
+          </header>
 
-        <section className="grid gap-6 lg:grid-cols-[1.1fr,1.3fr]">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold">支出を追加</h2>
-            <form className="mt-5 space-y-4" onSubmit={handleCreateSubmit}>
+          <div className="grid gap-6 lg:grid-cols-[1fr,1.1fr]">
+          <div className="rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-lg shadow-emerald-50 backdrop-blur">
+            <div className="space-y-1 border-b border-slate-100 pb-4">
+              <h2 className="text-2xl font-semibold text-slate-900">支出を登録</h2>
+              <p className="text-sm text-slate-500">必須項目を入力し、保存してください。</p>
+            </div>
+            <form className="mt-6 space-y-5" onSubmit={handleCreateSubmit}>
+              <Label className="space-y-2">
+                <span className="text-sm font-medium text-slate-800">カテゴリ</span>
+                {loadingCategories && (
+                  <div className="space-y-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-10 w-full rounded-md" />
+                    ))}
+                  </div>
+                )}
+                {!loadingCategories && categoriesError && (
+                  <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800">
+                    <span>Failed to load categories</span>
+                    <Button type="button" size="sm" variant="outline" onClick={fetchCategories}>
+                      Retry
+                    </Button>
+                  </div>
+                )}
+                {!loadingCategories && !categoriesError && (
+                  <div className="relative">
+                    <select
+                      value={createForm.expense_category_id}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, expense_category_id: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                      disabled={activeCategories.length === 0 || saving}
+                    >
+                      <option value="">カテゴリを選択</option>
+                      {activeCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldError(createErrors, "expense_category_id") && (
+                      <p className="mt-1 text-xs text-red-600">{fieldError(createErrors, "expense_category_id")}</p>
+                    )}
+                  </div>
+                )}
+              </Label>
+
               <div className="grid gap-4 sm:grid-cols-2">
-                <Label>
-                  支出日
+                <Label className="space-y-2">
+                  <span className="text-sm font-medium text-slate-800">金額</span>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={createForm.amount}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, amount: e.target.value }))}
+                      className="pr-16"
+                      disabled={saving}
+                    />
+                    <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">JPY</span>
+                    </div>
+                  </div>
+                  {fieldError(createErrors, "amount") && (
+                    <p className="text-xs text-red-600">{fieldError(createErrors, "amount")}</p>
+                  )}
+                </Label>
+                <Label className="space-y-2">
+                  <span className="text-sm font-medium text-slate-800">日付</span>
                   <Input
                     type="date"
                     value={createForm.spent_at}
                     onChange={(e) => setCreateForm((p) => ({ ...p, spent_at: e.target.value }))}
+                    disabled={saving}
                   />
                   {fieldError(createErrors, "spent_at") && (
                     <p className="text-xs text-red-600">{fieldError(createErrors, "spent_at")}</p>
                   )}
                 </Label>
-                <Label>
-                  金額（円）
-                  <Input
-                    type="number"
-                    min={1}
-                    value={createForm.amount}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, amount: e.target.value }))}
-                  />
-                  {fieldError(createErrors, "amount") && (
-                    <p className="text-xs text-red-600">{fieldError(createErrors, "amount")}</p>
-                  )}
-                </Label>
               </div>
-              <Label>
-                カテゴリ
-                <select
-                  value={createForm.expense_category_id}
-                  onChange={(e) => setCreateForm((p) => ({ ...p, expense_category_id: e.target.value }))}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
-                  disabled={loadingCategories || categories.length === 0}
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                  {categories.length === 0 && <option value="">カテゴリがありません</option>}
-                </select>
-                {fieldError(createErrors, "expense_category_id") && (
-                  <p className="text-xs text-red-600">{fieldError(createErrors, "expense_category_id")}</p>
-                )}
-              </Label>
-              <Label>
-                メモ
+
+              <Label className="space-y-2">
+                <span className="text-sm font-medium text-slate-800">メモ（任意）</span>
                 <Textarea
                   value={createForm.memo}
                   onChange={(e) => setCreateForm((p) => ({ ...p, memo: e.target.value }))}
-                  className="min-h-[80px]"
+                  className="min-h-[100px]"
+                  disabled={saving}
                 />
                 {fieldError(createErrors, "memo") && (
                   <p className="text-xs text-red-600">{fieldError(createErrors, "memo")}</p>
                 )}
               </Label>
-              <Button type="submit" className="w-full" disabled={categories.length === 0 || loadingCategories}>
-                {categories.length === 0 ? "カテゴリを作成してください" : "追加する"}
-              </Button>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  className="w-full bg-emerald-600 text-white shadow-md shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-lg hover:shadow-emerald-200 disabled:translate-y-0 disabled:shadow-none disabled:cursor-not-allowed"
+                  disabled={categories.length === 0 || saving || loadingCategories || !!categoriesError}
+                >
+                  {saving ? "保存中..." : "保存"}
+                </Button>
+              </div>
             </form>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="rounded-2xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-100 backdrop-blur">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold">支出一覧</h2>
+                <h2 className="text-lg font-semibold text-slate-900">支出一覧</h2>
                 <p className="text-xs text-slate-500">最新順に並びます</p>
               </div>
             </div>
             <div className="p-2">
-              <Table>
+              <Table className="divide-y divide-slate-100">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>カテゴリ</TableHead>
-                    <TableHead>日付</TableHead>
-                    <TableHead className="text-right">金額</TableHead>
-                    <TableHead className="text-right">アクション</TableHead>
+                    <TableHead className="text-slate-500">カテゴリ</TableHead>
+                    <TableHead className="text-slate-500">日付</TableHead>
+                    <TableHead className="text-right text-slate-500">金額</TableHead>
+                    <TableHead className="text-right text-slate-500">アクション</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -340,9 +410,9 @@ export default function ExpensesPage() {
 
                   {!loading &&
                     expenses.map((expense) => (
-                      <TableRow key={expense.id}>
+                      <TableRow key={expense.id} className="hover:bg-slate-50/80">
                         <TableCell className="space-y-1">
-                          <Badge>{expense.category?.name ?? "未分類"}</Badge>
+                          <Badge className="bg-emerald-50 text-emerald-700">{expense.category?.name ?? "未分類"}</Badge>
                           <p className="text-xs text-slate-500">
                             {expense.memo ?? "—"}
                           </p>
@@ -381,8 +451,9 @@ export default function ExpensesPage() {
               </Table>
             </div>
           </div>
-        </section>
-      </main>
+        </div>
+      </div>
+    </main>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogHeader>
@@ -397,6 +468,7 @@ export default function ExpensesPage() {
                 type="date"
                 value={editForm.spent_at}
                 onChange={(e) => setEditForm((p) => ({ ...p, spent_at: e.target.value }))}
+                disabled={updating}
               />
               {fieldError(editErrors, "spent_at") && (
                 <p className="text-xs text-red-600">{fieldError(editErrors, "spent_at")}</p>
@@ -409,6 +481,7 @@ export default function ExpensesPage() {
                 min={1}
                 value={editForm.amount}
                 onChange={(e) => setEditForm((p) => ({ ...p, amount: e.target.value }))}
+                disabled={updating}
               />
               {fieldError(editErrors, "amount") && (
                 <p className="text-xs text-red-600">{fieldError(editErrors, "amount")}</p>
@@ -421,7 +494,7 @@ export default function ExpensesPage() {
               value={editForm.expense_category_id}
               onChange={(e) => setEditForm((p) => ({ ...p, expense_category_id: e.target.value }))}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
-              disabled={loadingCategories || categories.length === 0}
+              disabled={loadingCategories || categories.length === 0 || updating}
             >
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -440,6 +513,7 @@ export default function ExpensesPage() {
               value={editForm.memo}
               onChange={(e) => setEditForm((p) => ({ ...p, memo: e.target.value }))}
               className="min-h-[80px]"
+              disabled={updating}
             />
             {fieldError(editErrors, "memo") && (
               <p className="text-xs text-red-600">{fieldError(editErrors, "memo")}</p>
@@ -449,7 +523,9 @@ export default function ExpensesPage() {
             <Button variant="outline" type="button" onClick={() => setEditOpen(false)}>
               キャンセル
             </Button>
-            <Button type="submit">更新する</Button>
+            <Button type="submit" disabled={updating}>
+              {updating ? "保存中..." : "更新する"}
+            </Button>
           </DialogFooter>
         </form>
       </Dialog>
