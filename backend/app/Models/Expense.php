@@ -32,6 +32,54 @@ class Expense extends Model
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
     }
 
+    /* -----------------------------------------------------------------
+     |  Query scopes
+     | -----------------------------------------------------------------
+     */
+
+    public function scopeFilter($query, array $filters)
+    {
+        if (! empty($filters['category_id'])) {
+            $query->where('expense_category_id', $filters['category_id']);
+        }
+
+        if (! empty($filters['from'])) {
+            $query->whereDate('spent_on', '>=', $filters['from']);
+        }
+
+        if (! empty($filters['to'])) {
+            $query->whereDate('spent_on', '<=', $filters['to']);
+        }
+
+        if (! empty($filters['min_amount'])) {
+            $query->where('amount', '>=', $filters['min_amount']);
+        }
+
+        if (! empty($filters['max_amount'])) {
+            $query->where('amount', '<=', $filters['max_amount']);
+        }
+
+        if (! empty($filters['q'])) {
+            $query->where(function ($q) use ($filters): void {
+                $q->where('note', 'like', '%'.$filters['q'].'%')
+                    ->orWhere('category', 'like', '%'.$filters['q'].'%');
+            });
+        }
+
+        return $query;
+    }
+
+    public function scopeSort($query, string $sort, string $order)
+    {
+        $column = match ($sort) {
+            'amount' => 'amount',
+            'created_at' => 'created_at',
+            default => 'spent_on',
+        };
+
+        return $query->orderBy($column, $order);
+    }
+
     public function getSpentAtAttribute(): mixed
     {
         return $this->spent_on;

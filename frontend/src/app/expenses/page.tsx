@@ -47,6 +47,14 @@ export default function ExpensesPage() {
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [activeCategories, setActiveCategories] = useState<ExpenseCategory[]>([]);
   const [authChecked, setAuthChecked] = useState(false);
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<{ current_page: number; last_page: number; per_page: number; total: number } | null>(null);
+  const [filters, setFilters] = useState({
+    q: "",
+    from: "",
+    to: "",
+    category_id: "",
+  });
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,16 +80,23 @@ export default function ExpensesPage() {
   const fetchExpenses = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await listExpenses();
+      const { data, error } = await listExpenses({
+        page,
+        q: filters.q || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        category_id: filters.category_id ? Number(filters.category_id) : undefined,
+      });
       if (error) throw new Error(error.message ?? "一覧取得に失敗しました");
-      setExpenses(data ?? []);
+      setExpenses(data?.data ?? []);
+      setMeta(data?.meta ?? null);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "一覧の取得に失敗しました";
       addToast({ variant: "destructive", title: "取得エラー", description: message });
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, filters.category_id, filters.from, filters.q, filters.to, page]);
 
   const fetchCategories = useCallback(async () => {
     setLoadingCategories(true);
@@ -120,6 +135,24 @@ export default function ExpensesPage() {
     fetchExpenses();
     fetchCategories();
   }, [authChecked, fetchCategories, fetchExpenses]);
+
+  const handleFilterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(1);
+    fetchExpenses();
+  };
+
+  const nextPage = () => {
+    if (meta && meta.current_page < meta.last_page) {
+      setPage((p) => p + 1);
+    }
+  };
+
+  const prevPage = () => {
+    if (meta && meta.current_page > 1) {
+      setPage((p) => p - 1);
+    }
+  };
 
   useEffect(() => {
     if (activeCategories.length === 0) return;
@@ -274,6 +307,43 @@ export default function ExpensesPage() {
             </div>
           </header>
 
+          <form onSubmit={handleFilterSubmit} className="grid gap-3 rounded-xl border border-slate-200 bg-white/80 p-4 shadow-sm md:grid-cols-4">
+            <div className="space-y-1">
+              <Label htmlFor="q">メモ検索</Label>
+              <Input id="q" value={filters.q} onChange={(e) => setFilters((p) => ({ ...p, q: e.target.value }))} placeholder="memo を含む" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="from">From</Label>
+              <Input id="from" type="date" value={filters.from} onChange={(e) => setFilters((p) => ({ ...p, from: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="to">To</Label>
+              <Input id="to" type="date" value={filters.to} onChange={(e) => setFilters((p) => ({ ...p, to: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="category">カテゴリ</Label>
+              <select
+                id="category"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm"
+                value={filters.category_id}
+                onChange={(e) => setFilters((p) => ({ ...p, category_id: e.target.value }))}
+              >
+                <option value="">すべて</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="md:col-span-4 flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={() => { setFilters({ q: "", from: "", to: "", category_id: "" }); setPage(1); fetchExpenses(); }}>
+                クリア
+              </Button>
+              <Button type="submit">検索</Button>
+            </div>
+          </form>
+
           <div className="grid gap-6 lg:grid-cols-[1fr,1.1fr]">
           <div className="rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-lg shadow-emerald-50 backdrop-blur">
             <div className="space-y-1 border-b border-slate-100 pb-4">
@@ -384,6 +454,17 @@ export default function ExpensesPage() {
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">支出一覧</h2>
                 <p className="text-xs text-slate-500">最新順に並びます</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={prevPage} disabled={!meta || meta.current_page <= 1}>
+                  前へ
+                </Button>
+                <span className="text-sm text-slate-600">
+                  {meta ? `${meta.current_page}/${meta.last_page} (全${meta.total})` : ""}
+                </span>
+                <Button variant="outline" size="sm" onClick={nextPage} disabled={!meta || meta.current_page >= meta.last_page}>
+                  次へ
+                </Button>
               </div>
             </div>
             <div className="p-2">

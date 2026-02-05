@@ -26,3 +26,10 @@ export {
 } from "../../components/ui/dialog";
 export { Skeleton } from "../../components/ui/skeleton";
 export { useToast } from "../../components/ui/toast";
+export {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";

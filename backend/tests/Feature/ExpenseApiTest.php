@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -144,5 +145,75 @@ class ExpenseApiTest extends TestCase
     public function test_requires_authentication(): void
     {
         $this->getJson('/api/expenses')->assertStatus(401);
+    }
+
+    public function test_pagination_and_sorting_and_filters(): void
+    {
+        $this->authenticate();
+        $category2 = ExpenseCategory::factory()->for($this->user, 'user')->create(['slug' => 'transport']);
+
+        // create 4 expenses with different dates/amounts/category/memo
+        $e1 = Expense::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-01'),
+            'amount' => 100,
+            'note' => 'coffee',
+        ]);
+        $e2 = Expense::factory()->for($this->user, 'user')->for($category2, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-02'),
+            'amount' => 200,
+            'note' => 'lunch',
+        ]);
+        $e3 = Expense::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-03'),
+            'amount' => 50,
+            'note' => 'memo match',
+        ]);
+        $e4 = Expense::factory()->for($this->user, 'user')->for($category2, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-04'),
+            'amount' => 400,
+            'note' => 'dinner memo',
+        ]);
+
+        // per_page pagination
+        $page1 = $this->getJson('/api/expenses?per_page=2&sort=spent_at&order=asc');
+        $page1->assertOk()->assertJsonPath('meta.per_page', 2);
+        $this->assertSame($e1->id, $page1->json('data.0.id'));
+
+        $page2 = $this->getJson('/api/expenses?per_page=2&page=2&sort=spent_at&order=asc');
+        $page2->assertOk();
+        $this->assertSame($e3->id, $page2->json('data.0.id'));
+
+        // sort by amount desc
+        $sorted = $this->getJson('/api/expenses?sort=amount&order=desc');
+        $this->assertSame($e4->id, $sorted->json('data.0.id'));
+
+        // filter by date range
+        $range = $this->getJson('/api/expenses?from=2026-02-02&to=2026-02-03&sort=spent_at&order=asc');
+        $range->assertOk();
+        $ids = array_column($range->json('data'), 'id');
+        $this->assertEqualsCanonicalizing([$e2->id, $e3->id], $ids);
+
+        // filter by memo search
+        $q = $this->getJson('/api/expenses?q=memo');
+        $q->assertOk();
+        $ids = array_column($q->json('data'), 'id');
+        $this->assertContains($e3->id, $ids);
+        $this->assertContains($e4->id, $ids);
+
+        // filter by category_id
+        $cat = $this->getJson('/api/expenses?category_id='.$category2->id);
+        $cat->assertOk();
+        foreach ($cat->json('data') as $row) {
+            $this->assertEquals($category2->id, $row['expense_category_id']);
+        }
+    }
+
+    public function test_validation_errors_on_filters(): void
+    {
+        $this->authenticate();
+
+        $this->getJson('/api/expenses?per_page=999')->assertStatus(422);
+        $this->getJson('/api/expenses?sort=invalid')->assertStatus(422);
+        $this->getJson('/api/expenses?order=sideways')->assertStatus(422);
     }
 }

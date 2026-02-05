@@ -54,6 +54,7 @@ export default function CategoriesPage() {
     name: "",
     slug: "",
     sort_order: "",
+    is_active: true,
   });
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -164,6 +165,7 @@ export default function CategoriesPage() {
       name: category.name ?? "",
       slug: category.slug ?? "",
       sort_order: String(category.sort_order ?? ""),
+      is_active: category.is_active ?? true,
     });
     setEditErrors({});
     setEditOpen(true);
@@ -184,7 +186,7 @@ export default function CategoriesPage() {
         name: editForm.name,
         slug: editForm.slug,
         sort_order: Number(editForm.sort_order),
-        is_active: editing.is_active,
+        is_active: editForm.is_active,
       };
       const { data, error } = await updateExpenseCategory(editing.id, payload);
       if (error) {
@@ -375,6 +377,19 @@ export default function CategoriesPage() {
               onChange={(e) => setEditForm((prev) => ({ ...prev, sort_order: e.target.value }))}
             />
             {editErrors?.sort_order && <p className="text-sm text-red-600">{editErrors.sort_order[0]}</p>}
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              id="edit-active"
+              type="checkbox"
+              checked={editForm.is_active}
+              onChange={(e) => setEditForm((prev) => ({ ...prev, is_active: e.target.checked }))}
+              className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+            />
+            <Label htmlFor="edit-active" className="cursor-pointer">
+              アクティブにする
+            </Label>
           </div>
 
           <DialogFooter className="pt-2">

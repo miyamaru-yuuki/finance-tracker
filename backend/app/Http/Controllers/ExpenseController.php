@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ListExpensesRequest;
 use App\Http\Requests\StoreExpenseRequest;
 use App\Http\Requests\UpdateExpenseRequest;
 use App\Http\Resources\ExpenseResource;
@@ -15,13 +16,25 @@ class ExpenseController extends Controller
 {
     #[OA\Get(
         path: '/api/expenses',
-        summary: 'List expenses',
+        summary: 'List expenses (paged)',
         tags: ['Expenses'],
         security: [['cookieAuth' => []]],
+        parameters: [
+            new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1)),
+            new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100), description: 'Default 20'),
+            new OA\Parameter(name: 'sort', in: 'query', schema: new OA\Schema(type: 'string', enum: ['spent_at', 'amount', 'created_at']), description: 'Default spent_at'),
+            new OA\Parameter(name: 'order', in: 'query', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc']), description: 'Default desc'),
+            new OA\Parameter(name: 'category_id', in: 'query', schema: new OA\Schema(type: 'integer', format: 'int64')),
+            new OA\Parameter(name: 'q', in: 'query', schema: new OA\Schema(type: 'string'), description: 'Search memo/category partial'),
+            new OA\Parameter(name: 'from', in: 'query', schema: new OA\Schema(type: 'string', format: 'date')),
+            new OA\Parameter(name: 'to', in: 'query', schema: new OA\Schema(type: 'string', format: 'date')),
+            new OA\Parameter(name: 'min_amount', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1)),
+            new OA\Parameter(name: 'max_amount', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1)),
+        ],
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'List of expenses',
+                description: 'Paged list of expenses',
                 content: new OA\JsonContent(
                     properties: [
                         new OA\Property(
@@ -29,20 +42,39 @@ class ExpenseController extends Controller
                             type: 'array',
                             items: new OA\Items(ref: '#/components/schemas/Expense')
                         ),
+                        new OA\Property(property: 'links', ref: '#/components/schemas/PaginationLinks'),
+                        new OA\Property(property: 'meta', ref: '#/components/schemas/PaginationMeta'),
                     ]
                 )
             ),
             new OA\Response(response: 401, description: 'Unauthorized'),
+            new OA\Response(response: 422, description: 'Validation error'),
         ]
     )]
-    public function index()
+    public function index(ListExpensesRequest $request)
     {
-        $expenses = Expense::query()
+        $validated = $request->validated();
+
+        // category_id is validated for format; ensure it belongs to user or 404
+        if (! empty($validated['category_id'])) {
+            ExpenseCategory::query()
+                ->whereKey($validated['category_id'])
+                ->where('user_id', $request->user()->id)
+                ->firstOrFail();
+        }
+
+        $query = Expense::query()
             ->with('expenseCategory')
-            ->where('user_id', auth()->id())
-            ->orderByDesc('spent_on')
-            ->orderByDesc('created_at')
-            ->get();
+            ->where('user_id', $request->user()->id)
+            ->filter($validated)
+            ->sort(
+                $validated['sort'] ?? 'spent_at',
+                $validated['order'] ?? 'desc'
+            );
+
+        $perPage = $validated['per_page'] ?? 20;
+
+        $expenses = $query->paginate($perPage)->appends($request->query());
 
         return ExpenseResource::collection($expenses);
     }

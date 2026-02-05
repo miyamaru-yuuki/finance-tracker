@@ -44,6 +44,10 @@ async function apiFetch<T>(
   const json = await res.json().catch(() => ({}));
 
   if (res.ok) {
+    // Paginated responses include meta/links; return whole body in that case
+    if (json?.meta || json?.links) {
+      return { data: json };
+    }
     return { data: json.data ?? json };
   }
 
@@ -83,8 +87,37 @@ export async function fetchMe() {
   return apiFetch<{ id: number; email: string; name: string }>("/api/me");
 }
 
-export async function listExpenses() {
-  return apiFetch<Expense[]>("/api/expenses");
+type ListExpenseParams = Partial<{
+  page: number;
+  per_page: number;
+  sort: "spent_at" | "amount" | "created_at";
+  order: "asc" | "desc";
+  category_id: number;
+  q: string;
+  from: string;
+  to: string;
+  min_amount: number;
+  max_amount: number;
+}>;
+
+export async function listExpenses(params: ListExpenseParams = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    search.set(k, String(v));
+  });
+  const qs = search.toString();
+  const path = qs ? `/api/expenses?${qs}` : "/api/expenses";
+  return apiFetch<{
+    data: Expense[];
+    meta: {
+      current_page: number;
+      last_page: number;
+      per_page: number;
+      total: number;
+    };
+    links: Record<string, string | null>;
+  }>(path);
 }
 
 export async function createExpense(payload: ExpenseCreateRequest) {
@@ -103,6 +136,18 @@ export async function updateExpense(id: number, payload: ExpenseUpdateRequest) {
 
 export async function deleteExpense(id: number) {
   return apiFetch<undefined>(`/api/expenses/${id}`, { method: "DELETE" });
+}
+
+export async function fetchSummary(month: string, categoryId?: number) {
+  const search = new URLSearchParams({ month });
+  if (categoryId) search.set("category_id", String(categoryId));
+  return apiFetch<{
+    month: string;
+    total_amount: number;
+    count: number;
+    by_category: Array<{ category_id: number; category_name: string; amount: number; count: number }>;
+    daily: Array<{ date: string; amount: number; count: number }>;
+  }>(`/api/reports/summary?${search.toString()}`);
 }
 
 export async function listExpenseCategories() {
