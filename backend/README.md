@@ -1,59 +1,63 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Outbox (学習用セットアップ)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+このプロジェクトには、Outbox パターンの最小構成実装が含まれています。artisan コマンドで Outbox に積み、Webhook.site に POST して送信状況を観察できます。
 
-## About Laravel
+## セットアップ
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+1. ブラウザで Webhook.site を開き、受信用 URL を作成します。
+2. `.env` に URL を設定します。
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+```bash
+OUTBOX_WEBHOOK_URL="https://webhook.site/your-unique-id"
+```
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## マイグレーション
 
-## Learning Laravel
+```bash
+php artisan migrate
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Outbox へ積む
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+php artisan outbox:enqueue ProgramUpdated --payload='{"program_id":123,"action":"updated"}'
+```
 
-## Laravel Sponsors
+`--payload` を省略すると、サンプル JSON が自動生成されます。
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 送信ワーカー
 
-### Premium Partners
+```bash
+php artisan outbox:dispatch --limit=10
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+ログには「送信開始」「成功」「失敗」と、HTTP ステータス / レスポンス本文が出力されます。
 
-## Contributing
+## 失敗とリトライの挙動
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+失敗を再現するには、URL をわざと間違えます。
 
-## Code of Conduct
+```bash
+OUTBOX_WEBHOOK_URL="https://webhook.site/invalid-id"
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan outbox:dispatch --limit=10
+```
 
-## Security Vulnerabilities
+以下を確認できます。
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- `attempts` の増加
+- `available_at` が未来に設定される（指数バックオフ・最大 5 分）
+- `available_at` 到達後に再実行すると再送される
 
-## License
+Webhook.site ではタイムアウト再現が難しいため、タイムアウト確認をしたい場合は以下のような遅延エンドポイントを使ってください。
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+https://httpbin.org/delay/10
+```
+
+## コマンド一覧
+
+- `php artisan outbox:enqueue {event_type} {--payload=}`
+- `php artisan outbox:dispatch {--limit=20} {--dry-run}`
