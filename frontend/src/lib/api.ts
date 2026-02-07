@@ -27,17 +27,42 @@ async function apiFetch<T>(
   init?: RequestInit,
 ): Promise<{ data?: T; error?: ApiError }> {
   const method = (init?.method ?? "GET").toUpperCase();
-  const xsrf = method !== "GET" ? getXsrfToken() : null;
 
-  const res = await fetch(`${apiBase}${path}`, {
-    headers: {
+  if (method !== "GET" && !getXsrfToken()) {
+    await fetchCsrfCookie();
+  }
+
+  const initHeaders = init?.headers;
+  const extraHeaders =
+    initHeaders instanceof Headers
+      ? Object.fromEntries(initHeaders.entries())
+      : Array.isArray(initHeaders)
+        ? Object.fromEntries(initHeaders)
+        : (initHeaders ?? {});
+
+  const buildHeaders = () => {
+    const xsrf = method !== "GET" ? getXsrfToken() : null;
+    return {
+      Accept: "application/json",
       "Content-Type": "application/json",
       ...(xsrf ? { "X-XSRF-TOKEN": xsrf } : {}),
-      ...(init?.headers || {}),
-    },
-    credentials: "include",
-    ...init,
-  });
+      ...extraHeaders,
+    };
+  };
+
+  const doFetch = () =>
+    fetch(`${apiBase}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: buildHeaders(),
+    });
+
+  let res = await doFetch();
+
+  if (res.status === 419 && method !== "GET") {
+    await fetchCsrfCookie();
+    res = await doFetch();
+  }
 
   if (res.status === 204) return { data: undefined as T };
 
@@ -120,10 +145,11 @@ export async function listExpenses(params: ListExpenseParams = {}) {
   }>(path);
 }
 
-export async function createExpense(payload: ExpenseCreateRequest) {
+export async function createExpense(payload: ExpenseCreateRequest, idempotencyKey?: string) {
   return apiFetch<Expense>("/api/expenses", {
     method: "POST",
     body: JSON.stringify(payload),
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
 }
 

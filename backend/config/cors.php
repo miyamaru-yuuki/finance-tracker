@@ -23,7 +23,8 @@ return [
         'http://127.0.0.1:3000',
     ],
     'allowed_origins_patterns' => [],
-    'allowed_headers' => ['X-XSRF-TOKEN', 'X-Requested-With', 'Content-Type', 'Accept'],
+    // Allow all headers so custom ones like Idempotency-Key pass preflight.
+    'allowed_headers' => ['*'],
 
     /*
     |--------------------------------------------------------------------------

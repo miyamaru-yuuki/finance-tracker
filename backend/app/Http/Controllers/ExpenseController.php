@@ -8,6 +8,8 @@ use App\Http\Requests\UpdateExpenseRequest;
 use App\Http\Resources\ExpenseResource;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
 use OpenApi\Attributes as OA;
 
@@ -84,11 +86,30 @@ class ExpenseController extends Controller
         summary: 'Create expense',
         tags: ['Expenses'],
         security: [['cookieAuth' => []]],
+        parameters: [
+            new OA\Parameter(
+                name: 'Idempotency-Key',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string'),
+                example: '550e8400-e29b-41d4-a716-446655440000',
+                description: 'Same key returns same result without creating duplicates'
+            ),
+        ],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCreateRequest')
         ),
         responses: [
+            new OA\Response(
+                response: 200,
+                description: 'OK (idempotent replay)',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'data', ref: '#/components/schemas/Expense'),
+                    ]
+                )
+            ),
             new OA\Response(
                 response: 201,
                 description: 'Created',
@@ -109,24 +130,59 @@ class ExpenseController extends Controller
     public function store(StoreExpenseRequest $request)
     {
         $data = $request->validated();
+        $userId = $request->user()->id;
+        $idempotencyKey = $request->header('Idempotency-Key');
 
-        $category = ExpenseCategory::query()
-            ->whereKey($data['expense_category_id'])
-            ->where('user_id', $request->user()->id)
-            ->firstOrFail();
+        try {
+            [$expense, $created] = DB::transaction(function () use ($data, $userId, $idempotencyKey, $request) {
+                $category = ExpenseCategory::query()
+                    ->whereKey($data['expense_category_id'])
+                    ->where('user_id', $userId)
+                    ->firstOrFail();
 
-        $expense = Expense::create([
-            'user_id' => $request->user()->id,
-            'expense_category_id' => $data['expense_category_id'],
-            'spent_on' => $data['spent_at'],
-            'amount' => $data['amount'],
-            'note' => $data['memo'] ?? null,
-            'category' => $category->name,
-        ]);
+                if ($idempotencyKey) {
+                    $existing = Expense::query()
+                        ->where('user_id', $userId)
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->first();
+
+                    if ($existing) {
+                        return [$existing, false];
+                    }
+                }
+
+                $expense = Expense::create([
+                    'user_id' => $userId,
+                    'expense_category_id' => $data['expense_category_id'],
+                    'spent_on' => $data['spent_at'],
+                    'amount' => $data['amount'],
+                    'note' => $data['memo'] ?? null,
+                    'category' => $category->name,
+                    'idempotency_key' => $idempotencyKey,
+                ]);
+
+                return [$expense, true];
+            });
+        } catch (QueryException $e) {
+            if (! $idempotencyKey) {
+                throw $e;
+            }
+
+            $expense = Expense::query()
+                ->where('user_id', $userId)
+                ->where('idempotency_key', $idempotencyKey)
+                ->first();
+
+            if (! $expense) {
+                throw $e;
+            }
+
+            $created = false;
+        }
 
         return (new ExpenseResource($expense->load('expenseCategory')))
             ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
+            ->setStatusCode($created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
 
     #[OA\Get(
