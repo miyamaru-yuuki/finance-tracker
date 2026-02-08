@@ -249,6 +249,7 @@ export default function ExpensesPage() {
       amount: Number(editForm.amount),
       expense_category_id: Number(editForm.expense_category_id),
       memo: editForm.memo || null,
+      lock_version: editing.lock_version,
     };
 
     setUpdating(true);
@@ -262,6 +263,17 @@ export default function ExpensesPage() {
     }
     if (error?.status === 404) {
       addToast({ variant: "destructive", title: "更新失敗", description: "対象が見つかりません" });
+      return;
+    }
+    if (error?.status === 409) {
+      addToast({
+        variant: "destructive",
+        title: "更新失敗",
+        description: "他の更新と競合しました。最新の内容を再読み込みしてください。",
+      });
+      await fetchExpenses();
+      setEditOpen(false);
+      setEditing(null);
       return;
     }
     if (error) {

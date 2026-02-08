@@ -17,6 +17,7 @@ class UpdateExpenseRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'lock_version' => ['required', 'integer', 'min:1'],
             'expense_category_id' => [
                 'sometimes',
                 'required',

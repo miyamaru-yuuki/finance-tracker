@@ -17,6 +17,7 @@ class Expense extends Model
         'category',
         'note',
         'idempotency_key',
+        'lock_version',
     ];
 
     protected $casts = [

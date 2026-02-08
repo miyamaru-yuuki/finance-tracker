@@ -60,6 +60,8 @@ export interface components {
       expense_category_id: number;
       category?: components["schemas"]["ExpenseCategory"];
       memo?: string | null;
+      /** @example 1 */
+      lock_version: number;
       /** Format: date-time */
       created_at: string;
       /** Format: date-time */
@@ -88,6 +90,8 @@ export interface components {
       spent_at?: string;
       amount?: number;
       memo?: string | null;
+      /** @example 1 */
+      lock_version: number;
     };
     ValidationError: {
       message?: string;

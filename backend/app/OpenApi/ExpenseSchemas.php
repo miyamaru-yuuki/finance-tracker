@@ -6,7 +6,7 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'Expense',
-    required: ['id', 'spent_at', 'amount', 'expense_category_id', 'created_at', 'updated_at'],
+    required: ['id', 'spent_at', 'amount', 'expense_category_id', 'lock_version', 'created_at', 'updated_at'],
     properties: [
         new OA\Property(property: 'id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'spent_at', type: 'string', format: 'date'),
@@ -14,6 +14,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'category', ref: '#/components/schemas/ExpenseCategory'),
         new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255),
+        new OA\Property(property: 'lock_version', type: 'integer', minimum: 1, example: 1),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
         new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
     ]
@@ -38,11 +39,13 @@ class ExpenseCreateSchema
 
 #[OA\Schema(
     schema: 'ExpenseUpdateRequest',
+    required: ['lock_version'],
     properties: [
         new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'spent_at', type: 'string', format: 'date'),
         new OA\Property(property: 'amount', type: 'integer', minimum: 1),
         new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255),
+        new OA\Property(property: 'lock_version', type: 'integer', minimum: 1, example: 1),
     ]
 )]
 class ExpenseUpdateSchema

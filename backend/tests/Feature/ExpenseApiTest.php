@@ -53,7 +53,7 @@ class ExpenseApiTest extends TestCase
             ->assertJsonPath('data.amount', 1500)
             ->assertJsonPath('data.expense_category_id', $this->category->id)
             ->assertJsonStructure(['data' => [
-                'id', 'spent_at', 'amount', 'expense_category_id', 'memo', 'created_at', 'updated_at',
+                'id', 'spent_at', 'amount', 'expense_category_id', 'memo', 'lock_version', 'created_at', 'updated_at',
             ]]);
 
         $this->assertDatabaseHas('expenses', [
@@ -106,12 +106,14 @@ class ExpenseApiTest extends TestCase
             'expense_category_id' => $anotherCategory->id,
             'amount' => 999,
             'memo' => 'updated memo',
+            'lock_version' => $expense->lock_version,
         ]));
 
         $response->assertOk()
             ->assertJsonPath('data.amount', 999)
             ->assertJsonPath('data.expense_category_id', $anotherCategory->id)
-            ->assertJsonPath('data.memo', 'updated memo');
+            ->assertJsonPath('data.memo', 'updated memo')
+            ->assertJsonPath('data.lock_version', 2);
 
         $this->assertDatabaseHas('expenses', [
             'id' => $expense->id,

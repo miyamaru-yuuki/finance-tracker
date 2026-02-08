@@ -252,6 +252,17 @@ class ExpenseController extends Controller
                     ]
                 )
             ),
+            new OA\Response(
+                response: 409,
+                description: 'Conflict (optimistic lock)',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string', example: 'Conflict: the resource was modified by another request.'),
+                        new OA\Property(property: 'code', type: 'string', example: 'RESOURCE_CONFLICT'),
+                        new OA\Property(property: 'current_lock_version', type: 'integer', example: 5),
+                    ]
+                )
+            ),
             new OA\Response(response: 404, description: 'Not found'),
             new OA\Response(
                 response: 422,
@@ -266,7 +277,10 @@ class ExpenseController extends Controller
         $this->assertOwned($expense);
 
         $data = $request->validated();
+        $expectedVersion = (int) $data['lock_version'];
         $updates = [];
+
+        unset($data['lock_version']);
 
         if (array_key_exists('expense_category_id', $data)) {
             $category = ExpenseCategory::query()
@@ -292,10 +306,28 @@ class ExpenseController extends Controller
         }
 
         if ($updates !== []) {
-            $expense->update($updates);
+            $updates['lock_version'] = $expectedVersion + 1;
+
+            $updated = Expense::query()
+                ->whereKey($expense->id)
+                ->where('user_id', $request->user()->id)
+                ->where('lock_version', $expectedVersion)
+                ->update($updates);
+
+            if ($updated === 0) {
+                $currentVersion = Expense::query()
+                    ->whereKey($expense->id)
+                    ->value('lock_version');
+
+                return response()->json([
+                    'message' => 'Conflict: the resource was modified by another request.',
+                    'code' => 'RESOURCE_CONFLICT',
+                    'current_lock_version' => $currentVersion,
+                ], Response::HTTP_CONFLICT);
+            }
         }
 
-        return new ExpenseResource($expense->load('expenseCategory'));
+        return new ExpenseResource($expense->refresh()->load('expenseCategory'));
     }
 
     #[OA\Delete(
