@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateExpenseRequest;
 use App\Http\Resources\ExpenseResource;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\OutboxMessage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
@@ -159,6 +160,21 @@ class ExpenseController extends Controller
                     'note' => $data['memo'] ?? null,
                     'category' => $category->name,
                     'idempotency_key' => $idempotencyKey,
+                ]);
+
+                OutboxMessage::create([
+                    'event_type' => 'ExpenseCreatedMail',
+                    'payload' => [
+                        'expense_id' => $expense->id,
+                        'user_id' => $userId,
+                        'amount' => $expense->amount,
+                        'spent_on' => optional($expense->spent_on)->toDateString(),
+                        'category' => $expense->category,
+                        'note' => $expense->note,
+                        'request_idempotency_key' => $idempotencyKey,
+                        'occurred_at' => now()->toIso8601String(),
+                    ],
+                    'status' => OutboxMessage::STATUS_PENDING,
                 ]);
 
                 return [$expense, true];
