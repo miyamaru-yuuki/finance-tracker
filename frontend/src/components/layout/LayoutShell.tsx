@@ -1,10 +1,10 @@
 // "use client" because it uses usePathname and client-side state.
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { logout } from "../../lib/api";
+import { fetchMe, logout } from "../../lib/api";
 
 type NavItem = {
   label: string;
@@ -25,6 +25,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [user, setUser] = useState<{ id: number; name: string; email: string } | null>(null);
+  const lastPathRef = useRef<string | null>(null);
 
   const items = useMemo(
     () =>
@@ -35,10 +37,26 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     [pathname],
   );
 
+  useEffect(() => {
+    if (lastPathRef.current === pathname) return;
+    lastPathRef.current = pathname;
+    let active = true;
+    const loadUser = async () => {
+      const { data } = await fetchMe();
+      if (!active) return;
+      setUser(data ?? null);
+    };
+    loadUser();
+    return () => {
+      active = false;
+    };
+  });
+
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
       await logout();
+      setUser(null);
     } finally {
       setLoggingOut(false);
       router.push("/login");
@@ -116,13 +134,20 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   <p className="text-base font-semibold text-slate-900">ワークスペース</p>
                 </div>
               </div>
-              <button
-                aria-label="メニューを開く"
-                onClick={() => setOpen(true)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"
-              >
-                ☰
-              </button>
+              <div className="flex items-center gap-3">
+                {user?.name ? (
+                  <div className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+                    {user.name}
+                  </div>
+                ) : null}
+                <button
+                  aria-label="メニューを開く"
+                  onClick={() => setOpen(true)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold shadow-sm"
+                >
+                  ☰
+                </button>
+              </div>
             </div>
           </header>
 
@@ -199,6 +224,13 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Main area */}
         <div className="flex-1">
+          <div className="sticky top-0 z-10 hidden items-center justify-end border-b border-slate-200 bg-gray-50/90 px-8 py-3 backdrop-blur md:flex">
+            {user?.name ? (
+              <div className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
+                {user.name}
+              </div>
+            ) : null}
+          </div>
           <main className="px-4 py-6 md:px-8 md:py-8">
             <div className="mx-auto max-w-6xl">{children}</div>
           </main>
