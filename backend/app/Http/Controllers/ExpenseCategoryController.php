@@ -8,6 +8,7 @@ use App\Http\Resources\ExpenseCategoryResource;
 use App\Models\ExpenseCategory;
 use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
 #[OA\Tag(name: 'Expense Categories')]
@@ -34,10 +35,10 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function index()
+    public function index(Request $request)
     {
         $categories = ExpenseCategory::query()
-            ->where('user_id', auth()->id())
+            ->visibleTo($request->user())
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -121,11 +122,14 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function update(UpdateExpenseCategoryRequest $request, ExpenseCategory $expenseCategory)
+    public function update(UpdateExpenseCategoryRequest $request, int $id)
     {
-        if ($expenseCategory->user_id !== $request->user()->id) {
-            abort(Response::HTTP_NOT_FOUND);
-        }
+        $expenseCategory = ExpenseCategory::query()
+            ->visibleTo($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('update', $expenseCategory);
 
         $expenseCategory->update($request->validated());
 
@@ -151,11 +155,14 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function destroy(ExpenseCategory $expenseCategory): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
-        if ($expenseCategory->user_id !== auth()->id()) {
-            abort(Response::HTTP_NOT_FOUND);
-        }
+        $expenseCategory = ExpenseCategory::query()
+            ->visibleTo($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('delete', $expenseCategory);
 
         if ($expenseCategory->expenses()->exists()) {
             return response()->json([

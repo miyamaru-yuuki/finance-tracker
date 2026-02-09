@@ -14,7 +14,7 @@ class UpdateExpenseCategoryRequest extends FormRequest
 
     public function rules(): array
     {
-        $categoryId = $this->route('expense_category')?->id;
+        $categoryId = $this->route('expense_category');
 
         return [
             'name' => ['sometimes', 'required', 'string', 'max:50'],

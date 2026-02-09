@@ -9,9 +9,9 @@ class UpdateExpenseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $expense = $this->route('expense');
-
-        return $this->user() !== null && $expense?->user_id === $this->user()->id;
+        // Ownership is enforced in the controller via assertOwned() to return 404.
+        // Keep this gate for authentication only, so we don't leak existence via 403.
+        return $this->user() !== null;
     }
 
     public function rules(): array

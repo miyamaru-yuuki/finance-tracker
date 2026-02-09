@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,5 +31,13 @@ class ExpenseCategory extends Model
     public function expenses()
     {
         return $this->hasMany(Expense::class);
+    }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $query->where(function ($q) use ($user): void {
+            $q->where('user_id', $user->id)
+                ->orWhereNull('user_id');
+        });
     }
 }

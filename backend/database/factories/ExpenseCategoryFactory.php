@@ -31,4 +31,9 @@ class ExpenseCategoryFactory extends Factory
     {
         return $this->state(fn () => ['is_active' => false]);
     }
+
+    public function fixed(): self
+    {
+        return $this->state(fn () => ['user_id' => null]);
+    }
 }

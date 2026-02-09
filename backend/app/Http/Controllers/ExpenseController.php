@@ -12,6 +12,7 @@ use App\Models\OutboxMessage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
+use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
 #[OA\Tag(name: 'Expenses')]
@@ -223,11 +224,17 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function show(Expense $expense)
+    public function show(Request $request, int $id)
     {
-        $this->assertOwned($expense);
+        $expense = Expense::query()
+            ->ownedBy($request->user())
+            ->with('expenseCategory')
+            ->whereKey($id)
+            ->firstOrFail();
 
-        return new ExpenseResource($expense->load('expenseCategory'));
+        $this->authorize('view', $expense);
+
+        return new ExpenseResource($expense);
     }
 
     #[OA\Patch(
@@ -272,9 +279,14 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function update(UpdateExpenseRequest $request, Expense $expense)
+    public function update(UpdateExpenseRequest $request, int $id)
     {
-        $this->assertOwned($expense);
+        $expense = Expense::query()
+            ->ownedBy($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('update', $expense);
 
         $data = $request->validated();
         $expectedVersion = (int) $data['lock_version'];
@@ -344,18 +356,16 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function destroy(Expense $expense): Response
+    public function destroy(Request $request, int $id): Response
     {
-        $this->assertOwned($expense);
+        $expense = Expense::query()
+            ->ownedBy($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('delete', $expense);
         $expense->delete();
 
         return response()->noContent();
-    }
-
-    private function assertOwned(Expense $expense): void
-    {
-        if ($expense->user_id !== auth()->id()) {
-            abort(Response::HTTP_NOT_FOUND);
-        }
     }
 }

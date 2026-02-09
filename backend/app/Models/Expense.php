@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -38,6 +39,11 @@ class Expense extends Model
      |  Query scopes
      | -----------------------------------------------------------------
      */
+
+    public function scopeOwnedBy($query, User $user)
+    {
+        return $query->where('user_id', $user->id);
+    }
 
     public function scopeFilter($query, array $filters)
     {

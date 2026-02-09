@@ -32,14 +32,15 @@ class ExpenseCategoryApiTest extends TestCase
         $c3 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => 'カフェ', 'slug' => 'cafe', 'sort_order' => 30]);
         $c1 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => '食費', 'slug' => 'food', 'sort_order' => 10]);
         $inactive = ExpenseCategory::factory()->for($this->user, 'user')->inactive()->create(['name' => '古い', 'slug' => 'old', 'sort_order' => 5]);
+        $fixed = ExpenseCategory::factory()->fixed()->create(['name' => '共通', 'slug' => 'fixed', 'sort_order' => 15]);
         $c2 = ExpenseCategory::factory()->for($this->user, 'user')->create(['name' => '交通', 'slug' => 'transport', 'sort_order' => 20]);
 
         $response = $this->getJson('/api/expense-categories');
 
         $response->assertOk();
         $names = array_column($response->json('data'), 'name');
-        $this->assertSame(['古い', '食費', '交通', 'カフェ'], $names);
-        $this->assertSame([false, true, true, true], array_column($response->json('data'), 'is_active'));
+        $this->assertSame(['古い', '食費', '共通', '交通', 'カフェ'], $names);
+        $this->assertSame([false, true, true, true, true], array_column($response->json('data'), 'is_active'));
     }
 
     public function test_slug_is_unique_per_user(): void
@@ -71,6 +72,16 @@ class ExpenseCategoryApiTest extends TestCase
         $this->patchJson("/api/expense-categories/{$foreignCategory->id}", [
             'name' => 'hijack',
         ])->assertNotFound();
+    }
+
+    public function test_user_cannot_update_fixed_category(): void
+    {
+        $this->authenticate();
+        $fixed = ExpenseCategory::factory()->fixed()->create(['slug' => 'fixed']);
+
+        $this->patchJson("/api/expense-categories/{$fixed->id}", [
+            'name' => 'hijack',
+        ])->assertForbidden();
     }
 
     public function test_can_update_category_and_toggle_active(): void
@@ -126,5 +137,14 @@ class ExpenseCategoryApiTest extends TestCase
 
         $this->deleteJson("/api/expense-categories/{$foreignCategory->id}")
             ->assertNotFound();
+    }
+
+    public function test_user_cannot_delete_fixed_category(): void
+    {
+        $this->authenticate();
+        $fixed = ExpenseCategory::factory()->fixed()->create();
+
+        $this->deleteJson("/api/expense-categories/{$fixed->id}")
+            ->assertForbidden();
     }
 }

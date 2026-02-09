@@ -144,6 +144,17 @@ class ExpenseApiTest extends TestCase
         $this->deleteJson("/api/expenses/{$foreignExpense->id}")->assertNotFound();
     }
 
+    public function test_cannot_update_others_expense(): void
+    {
+        $this->authenticate();
+        $foreignExpense = Expense::factory()->create();
+
+        $this->patchJson("/api/expenses/{$foreignExpense->id}", [
+            'lock_version' => $foreignExpense->lock_version,
+            'amount' => 2000,
+        ])->assertNotFound();
+    }
+
     public function test_requires_authentication(): void
     {
         $this->getJson('/api/expenses')->assertStatus(401);
