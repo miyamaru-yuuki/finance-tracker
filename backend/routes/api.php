@@ -12,7 +12,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('me', [AuthController::class, 'me']);
 
     Route::apiResource('expense-categories', ExpenseCategoryController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
+        ->only(['index', 'show', 'store', 'update', 'destroy']);
+
+    Route::post('admin/expense-categories/fixed', [ExpenseCategoryController::class, 'storeFixed']);
 
     Route::apiResource('expenses', ExpenseController::class);
 

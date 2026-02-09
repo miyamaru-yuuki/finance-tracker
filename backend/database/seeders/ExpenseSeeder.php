@@ -23,6 +23,14 @@ class ExpenseSeeder extends Seeder
             'email' => 'demo@example.com',
         ]);
 
+        collect([
+            ['name' => '家賃', 'slug' => 'rent', 'sort_order' => 5],
+            ['name' => '光熱費', 'slug' => 'utilities', 'sort_order' => 8],
+        ])->each(fn ($attrs) => ExpenseCategory::create(array_merge($attrs, [
+            'user_id' => null,
+            'is_active' => true,
+        ])));
+
         $categories = collect([
             ['name' => '食費', 'slug' => 'food', 'sort_order' => 10],
             ['name' => '交通', 'slug' => 'transport', 'sort_order' => 20],

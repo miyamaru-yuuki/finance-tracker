@@ -19,7 +19,10 @@ class StoreExpenseRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('expense_categories', 'id')
-                    ->where('user_id', $this->user()->id)
+                    ->where(function ($q): void {
+                        $q->whereNull('user_id')
+                            ->orWhere('user_id', $this->user()->id);
+                    })
                     ->where('is_active', true),
             ],
             'spent_at' => ['required', 'date'],

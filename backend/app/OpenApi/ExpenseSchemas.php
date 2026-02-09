@@ -72,13 +72,16 @@ class ValidationErrorSchema
 
 #[OA\Schema(
     schema: 'ExpenseCategory',
-    required: ['id', 'name', 'slug', 'sort_order', 'is_active'],
+    required: ['id', 'name', 'slug', 'sort_order', 'is_active', 'is_fixed', 'can_update', 'can_delete'],
     properties: [
         new OA\Property(property: 'id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'name', type: 'string', maxLength: 50, example: '食費'),
         new OA\Property(property: 'slug', type: 'string', maxLength: 50, example: 'food'),
         new OA\Property(property: 'sort_order', type: 'integer', example: 10),
         new OA\Property(property: 'is_active', type: 'boolean', example: true),
+        new OA\Property(property: 'is_fixed', type: 'boolean', example: false),
+        new OA\Property(property: 'can_update', type: 'boolean', example: true),
+        new OA\Property(property: 'can_delete', type: 'boolean', example: true),
     ]
 )]
 class ExpenseCategorySchema

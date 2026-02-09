@@ -63,7 +63,7 @@ class ExpenseController extends Controller
         if (! empty($validated['category_id'])) {
             ExpenseCategory::query()
                 ->whereKey($validated['category_id'])
-                ->where('user_id', $request->user()->id)
+                ->visibleTo($request->user())
                 ->firstOrFail();
         }
 
@@ -139,7 +139,8 @@ class ExpenseController extends Controller
             [$expense, $created] = DB::transaction(function () use ($data, $userId, $idempotencyKey, $request) {
                 $category = ExpenseCategory::query()
                     ->whereKey($data['expense_category_id'])
-                    ->where('user_id', $userId)
+                    ->visibleTo($request->user())
+                    ->where('is_active', true)
                     ->firstOrFail();
 
                 if ($idempotencyKey) {
@@ -297,7 +298,7 @@ class ExpenseController extends Controller
         if (array_key_exists('expense_category_id', $data)) {
             $category = ExpenseCategory::query()
                 ->whereKey($data['expense_category_id'])
-                ->where('user_id', $request->user()->id)
+                ->visibleTo($request->user())
                 ->where('is_active', true)
                 ->firstOrFail();
 

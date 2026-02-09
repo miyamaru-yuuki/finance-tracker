@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreExpenseCategoryRequest;
 use App\Http\Requests\UpdateExpenseCategoryRequest;
+use App\Http\Requests\StoreFixedExpenseCategoryRequest;
 use App\Http\Resources\ExpenseCategoryResource;
 use App\Models\ExpenseCategory;
 use Illuminate\Http\Response;
@@ -46,6 +47,44 @@ class ExpenseCategoryController extends Controller
         return ExpenseCategoryResource::collection($categories);
     }
 
+    #[OA\Get(
+        path: '/api/expense-categories/{id}',
+        summary: 'Get expense category detail',
+        security: [['cookieAuth' => []]],
+        parameters: [
+            new OA\Parameter(
+                name: 'id',
+                in: 'path',
+                required: true,
+                schema: new OA\Schema(type: 'integer', format: 'int64')
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Category detail',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'data', ref: '#/components/schemas/ExpenseCategory'),
+                    ]
+                )
+            ),
+            new OA\Response(response: 404, description: 'Not found'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function show(Request $request, int $id)
+    {
+        $category = ExpenseCategory::query()
+            ->visibleTo($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('view', $category);
+
+        return new ExpenseCategoryResource($category);
+    }
+
     #[OA\Post(
         path: '/api/expense-categories',
         summary: 'Create expense category',
@@ -78,6 +117,50 @@ class ExpenseCategoryController extends Controller
             $request->validated(),
             [
                 'user_id' => $request->user()->id,
+                'is_active' => true,
+            ]
+        ));
+
+        return (new ExpenseCategoryResource($category))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    #[OA\Post(
+        path: '/api/admin/expense-categories/fixed',
+        summary: 'Create fixed expense category',
+        security: [['cookieAuth' => []]],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(ref: '#/components/schemas/ExpenseCategoryCreateRequest')
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Created',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'data', ref: '#/components/schemas/ExpenseCategory'),
+                    ]
+                )
+            ),
+            new OA\Response(response: 403, description: 'Forbidden'),
+            new OA\Response(
+                response: 422,
+                description: 'Validation error',
+                content: new OA\JsonContent(ref: '#/components/schemas/ValidationError')
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ]
+    )]
+    public function storeFixed(StoreFixedExpenseCategoryRequest $request)
+    {
+        $this->authorize('createFixed', ExpenseCategory::class);
+
+        $category = ExpenseCategory::create(array_merge(
+            $request->validated(),
+            [
+                'user_id' => null,
                 'is_active' => true,
             ]
         ));
@@ -125,7 +208,7 @@ class ExpenseCategoryController extends Controller
     public function update(UpdateExpenseCategoryRequest $request, int $id)
     {
         $expenseCategory = ExpenseCategory::query()
-            ->visibleTo($request->user())
+            ->editableBy($request->user())
             ->whereKey($id)
             ->firstOrFail();
 
@@ -158,7 +241,7 @@ class ExpenseCategoryController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $expenseCategory = ExpenseCategory::query()
-            ->visibleTo($request->user())
+            ->editableBy($request->user())
             ->whereKey($id)
             ->firstOrFail();
 

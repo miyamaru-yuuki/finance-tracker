@@ -33,11 +33,32 @@ class ExpenseCategory extends Model
         return $this->hasMany(Expense::class);
     }
 
+    public function isFixed(): bool
+    {
+        return $this->user_id === null;
+    }
+
     public function scopeVisibleTo($query, User $user)
     {
         return $query->where(function ($q) use ($user): void {
             $q->where('user_id', $user->id)
                 ->orWhereNull('user_id');
+        });
+    }
+
+    public function scopeAccessibleBy($query, User $user)
+    {
+        return $query->visibleTo($user);
+    }
+
+    public function scopeEditableBy($query, User $user)
+    {
+        return $query->where(function ($q) use ($user): void {
+            $q->where('user_id', $user->id);
+
+            if ($user->isAdmin()) {
+                $q->orWhereNull('user_id');
+            }
         });
     }
 }

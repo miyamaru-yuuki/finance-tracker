@@ -73,7 +73,7 @@ class ReportController extends Controller
         if (! empty($categoryId)) {
             ExpenseCategory::query()
                 ->whereKey($categoryId)
-                ->where('user_id', $userId)
+                ->visibleTo($request->user())
                 ->firstOrFail();
         }
 

@@ -17,11 +17,24 @@ class ExpenseCategoryPolicy
 
     public function update(User $user, ExpenseCategory $category): bool
     {
-        return $category->user_id !== null && $category->user_id === $user->id;
+        if ($category->user_id === null) {
+            return $user->isAdmin();
+        }
+
+        return $category->user_id === $user->id;
     }
 
     public function delete(User $user, ExpenseCategory $category): bool
     {
-        return $category->user_id !== null && $category->user_id === $user->id;
+        if ($category->user_id === null) {
+            return $user->isAdmin();
+        }
+
+        return $category->user_id === $user->id;
+    }
+
+    public function createFixed(User $user): bool
+    {
+        return $user->isAdmin();
     }
 }
