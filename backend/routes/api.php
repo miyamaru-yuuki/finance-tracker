@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ExpenseCategoryAdminController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\AuthController;
@@ -14,7 +15,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('expense-categories', ExpenseCategoryController::class)
         ->only(['index', 'show', 'store', 'update', 'destroy']);
 
-    Route::post('admin/expense-categories/fixed', [ExpenseCategoryController::class, 'storeFixed']);
+    Route::post('admin/expense-categories/fixed', [ExpenseCategoryAdminController::class, 'storeFixed']);
 
     Route::apiResource('expenses', ExpenseController::class);
 

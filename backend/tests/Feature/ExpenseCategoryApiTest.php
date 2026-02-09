@@ -192,6 +192,16 @@ class ExpenseCategoryApiTest extends TestCase
         ]);
     }
 
+    public function test_user_cannot_create_fixed_category_via_admin_endpoint(): void
+    {
+        $this->authenticate();
+
+        $this->postJson('/api/admin/expense-categories/fixed', [
+            'name' => '家賃',
+            'slug' => 'rent',
+        ])->assertForbidden();
+    }
+
     public function test_admin_can_update_fixed_category(): void
     {
         $admin = User::factory()->admin()->create();

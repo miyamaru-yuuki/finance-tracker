@@ -109,7 +109,7 @@ export async function logout() {
 }
 
 export async function fetchMe() {
-  return apiFetch<{ id: number; email: string; name: string }>("/api/me");
+  return apiFetch<{ id: number; email: string; name: string; is_admin?: boolean }>("/api/me");
 }
 
 type ListExpenseParams = Partial<{
@@ -182,6 +182,13 @@ export async function listExpenseCategories() {
 
 export async function createExpenseCategory(payload: ExpenseCategoryCreateRequest) {
   return apiFetch<ExpenseCategory>("/api/expense-categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createFixedExpenseCategory(payload: ExpenseCategoryCreateRequest) {
+  return apiFetch<ExpenseCategory>("/api/admin/expense-categories/fixed", {
     method: "POST",
     body: JSON.stringify(payload),
   });

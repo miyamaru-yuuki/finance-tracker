@@ -24,6 +24,7 @@ import {
 import { ExpenseCategory, ValidationError } from "../../lib/api-types";
 import {
   createExpenseCategory,
+  createFixedExpenseCategory,
   deleteExpenseCategory,
   fetchMe,
   listExpenseCategories,
@@ -57,6 +58,14 @@ export default function CategoriesPage() {
     is_active: true,
   });
   const [authChecked, setAuthChecked] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [fixedSaving, setFixedSaving] = useState(false);
+  const [fixedErrors, setFixedErrors] = useState<Errors>({});
+  const [fixedForm, setFixedForm] = useState({
+    name: "",
+    slug: "",
+    sort_order: "",
+  });
 
   const fetchCategories = useCallback(async () => {
     setLoading(true);
@@ -78,11 +87,12 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     (async () => {
-      const { error } = await fetchMe();
+      const { data, error } = await fetchMe();
       if (error?.status === 401) {
         router.replace("/login");
         return;
       }
+      setIsAdmin(Boolean(data?.is_admin));
       setAuthChecked(true);
     })();
   }, [router]);
@@ -97,8 +107,16 @@ export default function CategoriesPage() {
     setCreateErrors({});
   };
 
+  const resetFixedForm = () => {
+    setFixedForm({ name: "", slug: "", sort_order: String(categories.length + 1) });
+    setFixedErrors({});
+  };
+
   useEffect(() => {
-    if (!loading) resetCreateForm();
+    if (!loading) {
+      resetCreateForm();
+      resetFixedForm();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
@@ -156,6 +174,48 @@ export default function CategoriesPage() {
       addToast({ variant: "destructive", title: "エラー", description: message });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleFixedCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors = validateCategory(fixedForm);
+    setFixedErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      addToast({ variant: "destructive", title: "入力エラー", description: "必須項目を確認してください" });
+      return;
+    }
+    setFixedSaving(true);
+    try {
+      const payload = {
+        name: fixedForm.name,
+        slug: fixedForm.slug,
+        sort_order: Number(fixedForm.sort_order),
+        is_active: true,
+      };
+      const { data, error } = await createFixedExpenseCategory(payload);
+      if (error) {
+        if (error.status === 422 && "errors" in error) {
+          setFixedErrors(error.errors);
+          throw new Error("バリデーションエラー");
+        }
+        throw new Error(error.message ?? "作成に失敗しました");
+      }
+      if (data) {
+        setCategories((prev) =>
+          [...prev, data].sort((a, b) => {
+            if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
+            return a.sort_order - b.sort_order;
+          }),
+        );
+      }
+      resetFixedForm();
+      addToast({ variant: "success", title: "固定カテゴリを作成しました" });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "作成に失敗しました";
+      addToast({ variant: "destructive", title: "エラー", description: message });
+    } finally {
+      setFixedSaving(false);
     }
   };
 
@@ -282,6 +342,57 @@ export default function CategoriesPage() {
         </div>
       </form>
 
+      {isAdmin && (
+        <form
+          onSubmit={handleFixedCreateSubmit}
+          className="grid gap-4 rounded-xl border border-amber-200 bg-amber-50/60 p-6 shadow-sm md:grid-cols-2"
+        >
+          <div className="md:col-span-2">
+            <h2 className="text-lg font-semibold text-slate-900">固定カテゴリを追加</h2>
+            <p className="mt-1 text-sm text-slate-600">全ユーザー共通のカテゴリです。</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="fixed-name">名前</Label>
+            <Input
+              id="fixed-name"
+              value={fixedForm.name}
+              onChange={(e) => setFixedForm((prev) => ({ ...prev, name: e.target.value }))}
+              placeholder="家賃"
+            />
+            {fixedErrors?.name && <p className="text-sm text-red-600">{fixedErrors.name[0]}</p>}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="fixed-slug">スラッグ</Label>
+            <Input
+              id="fixed-slug"
+              value={fixedForm.slug}
+              onChange={(e) => setFixedForm((prev) => ({ ...prev, slug: e.target.value }))}
+              placeholder="rent"
+            />
+            {fixedErrors?.slug && <p className="text-sm text-red-600">{fixedErrors.slug[0]}</p>}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="fixed-sort-order">並び順 (数字が小さいほど上)</Label>
+            <Input
+              id="fixed-sort-order"
+              type="number"
+              value={fixedForm.sort_order}
+              onChange={(e) => setFixedForm((prev) => ({ ...prev, sort_order: e.target.value }))}
+            />
+            {fixedErrors?.sort_order && <p className="text-sm text-red-600">{fixedErrors.sort_order[0]}</p>}
+          </div>
+
+          <div className="md:col-span-2 flex justify-end">
+            <Button type="submit" disabled={fixedSaving}>
+              {fixedSaving ? "保存中..." : "固定カテゴリを追加"}
+            </Button>
+          </div>
+        </form>
+      )}
+
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">カテゴリ一覧</h2>
@@ -305,6 +416,7 @@ export default function CategoriesPage() {
                   <TableHead className="text-slate-500">スラッグ</TableHead>
                   <TableHead className="text-slate-500">並び順</TableHead>
                   <TableHead className="text-slate-500">状態</TableHead>
+                  <TableHead className="text-slate-500">種別</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -321,8 +433,20 @@ export default function CategoriesPage() {
                         <Badge className="bg-slate-200 text-slate-700">停止中</Badge>
                       )}
                     </TableCell>
+                    <TableCell>
+                      {category.is_fixed ? (
+                        <Badge className="bg-amber-100 text-amber-800">固定</Badge>
+                      ) : (
+                        <Badge className="bg-slate-100 text-slate-700">個人</Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="flex justify-end gap-2">
-                      <Button variant="outline" size="sm" onClick={() => openEdit(category)}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEdit(category)}
+                        disabled={!category.can_update}
+                      >
                         編集
                       </Button>
                       <Button
@@ -330,6 +454,7 @@ export default function CategoriesPage() {
                         size="sm"
                         className="text-red-600"
                         onClick={() => handleDelete(category)}
+                        disabled={!category.can_delete}
                       >
                         削除
                       </Button>

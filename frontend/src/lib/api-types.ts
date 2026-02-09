@@ -29,6 +29,10 @@ export interface paths {
     /** Update expense category */
     patch: operations["efe9b407a74792765be7eed481edccc1"];
   };
+  "/api/admin/expense-categories/fixed": {
+    /** Create fixed expense category */
+    post: operations["f1a4f6503d1f4c7f8b8a1d9c0a6f9c21"];
+  };
   "/api/expenses": {
     /** List expenses */
     get: operations["9b702aa9314d471a9de3a121e5183c88"];
@@ -110,6 +114,12 @@ export interface components {
       sort_order: number;
       /** @example true */
       is_active: boolean;
+      /** @example false */
+      is_fixed: boolean;
+      /** @example true */
+      can_update: boolean;
+      /** @example true */
+      can_delete: boolean;
     };
     ExpenseCategoryListResponse: {
       data?: components["schemas"]["ExpenseCategory"][];
@@ -134,6 +144,8 @@ export interface components {
       name: string;
       /** Format: email */
       email: string;
+      /** @example false */
+      is_admin?: boolean;
       /** Format: date-time */
       created_at?: string | null;
       /** Format: date-time */
@@ -441,6 +453,39 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ValidationError"];
         };
+      };
+    };
+  };
+
+  /** Create fixed expense category */
+  "f1a4f6503d1f4c7f8b8a1d9c0a6f9c21": {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExpenseCategoryCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        content: {
+          "application/json": {
+            data?: components["schemas"]["ExpenseCategory"];
+          };
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        content?: never;
+      };
+      /** @description Validation error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ValidationError"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content?: never;
       };
     };
   };
