@@ -9,6 +9,8 @@ use App\Http\Resources\ExpenseResource;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\OutboxMessage;
+use App\Services\ExpenseService;
+use App\Support\RequestContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
@@ -280,7 +282,7 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function update(UpdateExpenseRequest $request, int $id)
+    public function update(UpdateExpenseRequest $request, int $id, ExpenseService $expenseService)
     {
         $expense = Expense::query()
             ->ownedBy($request->user())
@@ -288,59 +290,22 @@ class ExpenseController extends Controller
             ->firstOrFail();
 
         $this->authorize('update', $expense);
+        $result = $expenseService->updateExpense(
+            expense: $expense,
+            data: $request->validated(),
+            actor: $request->user(),
+            context: RequestContext::fromRequest($request),
+        );
 
-        $data = $request->validated();
-        $expectedVersion = (int) $data['lock_version'];
-        $updates = [];
-
-        unset($data['lock_version']);
-
-        if (array_key_exists('expense_category_id', $data)) {
-            $category = ExpenseCategory::query()
-                ->whereKey($data['expense_category_id'])
-                ->visibleTo($request->user())
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            $updates['expense_category_id'] = $data['expense_category_id'];
-            $updates['category'] = $category->name;
+        if ($result['conflict']) {
+            return response()->json([
+                'message' => 'Conflict: the resource was modified by another request.',
+                'code' => 'RESOURCE_CONFLICT',
+                'current_lock_version' => $result['current_lock_version'],
+            ], Response::HTTP_CONFLICT);
         }
 
-        if (array_key_exists('spent_at', $data)) {
-            $updates['spent_on'] = $data['spent_at'];
-        }
-
-        if (array_key_exists('amount', $data)) {
-            $updates['amount'] = $data['amount'];
-        }
-
-        if (array_key_exists('memo', $data)) {
-            $updates['note'] = $data['memo'];
-        }
-
-        if ($updates !== []) {
-            $updates['lock_version'] = $expectedVersion + 1;
-
-            $updated = Expense::query()
-                ->whereKey($expense->id)
-                ->where('user_id', $request->user()->id)
-                ->where('lock_version', $expectedVersion)
-                ->update($updates);
-
-            if ($updated === 0) {
-                $currentVersion = Expense::query()
-                    ->whereKey($expense->id)
-                    ->value('lock_version');
-
-                return response()->json([
-                    'message' => 'Conflict: the resource was modified by another request.',
-                    'code' => 'RESOURCE_CONFLICT',
-                    'current_lock_version' => $currentVersion,
-                ], Response::HTTP_CONFLICT);
-            }
-        }
-
-        return new ExpenseResource($expense->refresh()->load('expenseCategory'));
+        return new ExpenseResource($result['expense']->refresh()->load('expenseCategory'));
     }
 
     #[OA\Delete(
@@ -357,7 +322,7 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function destroy(Request $request, int $id): Response
+    public function destroy(Request $request, int $id, ExpenseService $expenseService): Response
     {
         $expense = Expense::query()
             ->ownedBy($request->user())
@@ -365,7 +330,11 @@ class ExpenseController extends Controller
             ->firstOrFail();
 
         $this->authorize('delete', $expense);
-        $expense->delete();
+        $expenseService->deleteExpense(
+            expense: $expense,
+            actor: $request->user(),
+            context: RequestContext::fromRequest($request),
+        );
 
         return response()->noContent();
     }
