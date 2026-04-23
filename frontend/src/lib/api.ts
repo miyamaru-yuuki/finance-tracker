@@ -8,7 +8,30 @@ import {
   ValidationError,
 } from "./api-types";
 
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+function isLocalDevHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+function resolveApiBase(): string {
+  const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+  if (typeof window === "undefined") {
+    return configuredBase.replace(/\/$/, "");
+  }
+
+  const normalizedBase = new URL(configuredBase, window.location.origin);
+  const currentHost = window.location.hostname;
+
+  // Keep frontend and backend on the same local hostname so the XSRF cookie
+  // remains readable from the browser when switching between localhost/127.0.0.1.
+  if (isLocalDevHost(normalizedBase.hostname) && isLocalDevHost(currentHost)) {
+    normalizedBase.hostname = currentHost;
+  }
+
+  return normalizedBase.toString().replace(/\/$/, "");
+}
+
+const apiBase = resolveApiBase();
 
 type ApiError =
   | { status: 404; message: string }
