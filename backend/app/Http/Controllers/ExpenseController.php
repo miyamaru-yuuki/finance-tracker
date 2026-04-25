@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ExpenseStatusTransitionRequest;
 use App\Http\Requests\ListExpensesRequest;
 use App\Http\Requests\StoreExpenseRequest;
 use App\Http\Requests\UpdateExpenseRequest;
@@ -80,6 +81,26 @@ class ExpenseController extends Controller
 
         $perPage = $validated['per_page'] ?? 20;
 
+        $expenses = $query->paginate($perPage)->appends($request->query());
+
+        return ExpenseResource::collection($expenses);
+    }
+
+    public function approvalQueue(ListExpensesRequest $request)
+    {
+        abort_unless($request->user()->isAdmin(), Response::HTTP_FORBIDDEN);
+
+        $validated = $request->validated();
+        $query = Expense::query()
+            ->with(['expenseCategory', 'user'])
+            ->where('status', Expense::STATUS_SUBMITTED)
+            ->filter($validated)
+            ->sort(
+                $validated['sort'] ?? 'spent_at',
+                $validated['order'] ?? 'desc'
+            );
+
+        $perPage = $validated['per_page'] ?? 20;
         $expenses = $query->paginate($perPage)->appends($request->query());
 
         return ExpenseResource::collection($expenses);
@@ -298,14 +319,78 @@ class ExpenseController extends Controller
         );
 
         if ($result['conflict']) {
-            return response()->json([
-                'message' => 'Conflict: the resource was modified by another request.',
-                'code' => 'RESOURCE_CONFLICT',
-                'current_lock_version' => $result['current_lock_version'],
-            ], Response::HTTP_CONFLICT);
+            return $this->conflictResponse($result['current_lock_version']);
         }
 
         return new ExpenseResource($result['expense']->refresh()->load('expenseCategory'));
+    }
+
+    public function submit(ExpenseStatusTransitionRequest $request, int $id, ExpenseService $expenseService)
+    {
+        $expense = Expense::query()
+            ->ownedBy($request->user())
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('submit', $expense);
+        $result = $expenseService->submitExpense(
+            expense: $expense,
+            expectedVersion: (int) $request->validated('lock_version'),
+            actor: $request->user(),
+        );
+
+        if ($result['conflict']) {
+            return $this->conflictResponse($result['current_lock_version']);
+        }
+
+        return new ExpenseResource($result['expense']->refresh()->load('expenseCategory'));
+    }
+
+    public function approve(ExpenseStatusTransitionRequest $request, int $id, ExpenseService $expenseService)
+    {
+        abort_unless($request->user()->isAdmin(), Response::HTTP_FORBIDDEN);
+
+        $expense = Expense::query()
+            ->with('user')
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('approve', $expense);
+        $result = $expenseService->approveExpense(
+            expense: $expense,
+            expectedVersion: (int) $request->validated('lock_version'),
+            actor: $request->user(),
+        );
+
+        if ($result['conflict']) {
+            return $this->conflictResponse($result['current_lock_version']);
+        }
+
+        return new ExpenseResource($result['expense']->refresh()->load(['expenseCategory', 'user']));
+    }
+
+    public function reject(ExpenseStatusTransitionRequest $request, int $id, ExpenseService $expenseService)
+    {
+        abort_unless($request->user()->isAdmin(), Response::HTTP_FORBIDDEN);
+
+        $expense = Expense::query()
+            ->with('user')
+            ->whereKey($id)
+            ->firstOrFail();
+
+        $this->authorize('reject', $expense);
+        $result = $expenseService->rejectExpense(
+            expense: $expense,
+            expectedVersion: (int) $request->validated('lock_version'),
+            actor: $request->user(),
+            reason: $request->validated('rejection_reason'),
+        );
+
+        if ($result['conflict']) {
+            return $this->conflictResponse($result['current_lock_version']);
+        }
+
+        return new ExpenseResource($result['expense']->refresh()->load(['expenseCategory', 'user']));
     }
 
     #[OA\Delete(
@@ -337,5 +422,14 @@ class ExpenseController extends Controller
         );
 
         return response()->noContent();
+    }
+
+    private function conflictResponse(?int $currentLockVersion)
+    {
+        return response()->json([
+            'message' => 'Conflict: the resource was modified by another request.',
+            'code' => 'RESOURCE_CONFLICT',
+            'current_lock_version' => $currentLockVersion,
+        ], Response::HTTP_CONFLICT);
     }
 }

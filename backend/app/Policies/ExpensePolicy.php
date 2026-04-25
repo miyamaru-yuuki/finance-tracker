@@ -17,11 +17,26 @@ class ExpensePolicy
 
     public function update(User $user, Expense $expense): bool
     {
-        return $expense->user_id === $user->id;
+        return $expense->canBeEditedBy($user);
     }
 
     public function delete(User $user, Expense $expense): bool
     {
-        return $expense->user_id === $user->id;
+        return $expense->canBeEditedBy($user);
+    }
+
+    public function submit(User $user, Expense $expense): bool
+    {
+        return $expense->canBeSubmittedBy($user);
+    }
+
+    public function approve(User $user, Expense $expense): bool
+    {
+        return $expense->canBeApprovedBy($user);
+    }
+
+    public function reject(User $user, Expense $expense): bool
+    {
+        return $expense->canBeRejectedBy($user);
     }
 }

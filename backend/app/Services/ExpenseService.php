@@ -13,6 +13,55 @@ use Illuminate\Support\Facades\DB;
 
 class ExpenseService
 {
+    public function submitExpense(Expense $expense, int $expectedVersion, User $actor): array
+    {
+        return $this->transitionExpense(
+            expense: $expense,
+            expectedVersion: $expectedVersion,
+            actor: $actor,
+            fromStatuses: [Expense::STATUS_DRAFT, Expense::STATUS_REJECTED],
+            updates: [
+                'status' => Expense::STATUS_SUBMITTED,
+                'submitted_at' => now(),
+                'decided_at' => null,
+                'decided_by' => null,
+                'rejection_reason' => null,
+            ],
+        );
+    }
+
+    public function approveExpense(Expense $expense, int $expectedVersion, User $actor): array
+    {
+        return $this->transitionExpense(
+            expense: $expense,
+            expectedVersion: $expectedVersion,
+            actor: $actor,
+            fromStatuses: [Expense::STATUS_SUBMITTED],
+            updates: [
+                'status' => Expense::STATUS_APPROVED,
+                'decided_at' => now(),
+                'decided_by' => $actor->id,
+                'rejection_reason' => null,
+            ],
+        );
+    }
+
+    public function rejectExpense(Expense $expense, int $expectedVersion, User $actor, ?string $reason): array
+    {
+        return $this->transitionExpense(
+            expense: $expense,
+            expectedVersion: $expectedVersion,
+            actor: $actor,
+            fromStatuses: [Expense::STATUS_SUBMITTED],
+            updates: [
+                'status' => Expense::STATUS_REJECTED,
+                'decided_at' => now(),
+                'decided_by' => $actor->id,
+                'rejection_reason' => $reason,
+            ],
+        );
+    }
+
     public function updateExpense(Expense $expense, array $data, User $actor, RequestContext $context): array
     {
         $expectedVersion = (int) $data['lock_version'];
@@ -160,5 +209,44 @@ class ExpenseService
             'before' => $before,
             'after' => $after,
         ]);
+    }
+
+    private function transitionExpense(
+        Expense $expense,
+        int $expectedVersion,
+        User $actor,
+        array $fromStatuses,
+        array $updates,
+    ): array {
+        $updates['lock_version'] = $expectedVersion + 1;
+
+        return DB::transaction(function () use ($expense, $expectedVersion, $fromStatuses, $updates): array {
+            $updated = Expense::query()
+                ->whereKey($expense->id)
+                ->where('user_id', $expense->user_id)
+                ->where('lock_version', $expectedVersion)
+                ->whereIn('status', $fromStatuses)
+                ->update($updates);
+
+            if ($updated === 0) {
+                $currentVersion = Expense::query()
+                    ->whereKey($expense->id)
+                    ->value('lock_version');
+
+                return [
+                    'conflict' => true,
+                    'expense' => $expense,
+                    'current_lock_version' => $currentVersion,
+                ];
+            }
+
+            $expense->refresh();
+
+            return [
+                'conflict' => false,
+                'expense' => $expense,
+                'current_lock_version' => null,
+            ];
+        });
     }
 }

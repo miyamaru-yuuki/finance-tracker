@@ -63,9 +63,24 @@ export interface components {
       /** Format: int64 */
       expense_category_id: number;
       category?: components["schemas"]["ExpenseCategory"];
+      user?: {
+        /** Format: int64 */
+        id: number;
+        name: string;
+        /** Format: email */
+        email: string;
+      };
       memo?: string | null;
       /** @example 1 */
       lock_version: number;
+      status: "draft" | "submitted" | "approved" | "rejected";
+      /** Format: date-time */
+      submitted_at?: string | null;
+      /** Format: date-time */
+      decided_at?: string | null;
+      /** Format: int64 */
+      decided_by?: number | null;
+      rejection_reason?: string | null;
       /** Format: date-time */
       created_at: string;
       /** Format: date-time */
@@ -96,6 +111,11 @@ export interface components {
       memo?: string | null;
       /** @example 1 */
       lock_version: number;
+    };
+    ExpenseStatusTransitionRequest: {
+      /** @example 1 */
+      lock_version: number;
+      rejection_reason?: string | null;
     };
     ValidationError: {
       message?: string;
@@ -158,6 +178,14 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+
+export type Expense = components["schemas"]["Expense"];
+export type ExpenseCategory = components["schemas"]["ExpenseCategory"];
+export type ExpenseCreateRequest = components["schemas"]["ExpenseCreateRequest"];
+export type ExpenseUpdateRequest = components["schemas"]["ExpenseUpdateRequest"];
+export type ExpenseCategoryCreateRequest = components["schemas"]["ExpenseCategoryCreateRequest"];
+export type ExpenseCategoryUpdateRequest = components["schemas"]["ExpenseCategoryUpdateRequest"];
+export type ValidationError = components["schemas"]["ValidationError"];
 
 export type $defs = Record<string, never>;
 

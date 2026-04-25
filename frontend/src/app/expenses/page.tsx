@@ -28,28 +28,38 @@ import {
 } from "./ui-kit";
 import { Expense, ExpenseCategory, ValidationError } from "../../lib/api-types";
 import {
+  approveExpense,
   createExpense,
   deleteExpense,
   fetchMe,
+  listApprovalQueue,
   listExpenseCategories,
   listExpenses,
+  rejectExpense,
+  submitExpense,
   updateExpense,
 } from "../../lib/api";
 
 type Errors = ValidationError["errors"] | undefined;
 
 const today = () => new Date().toISOString().slice(0, 10);
+const getApiErrorMessage = (error: unknown, fallback: string) =>
+  error && typeof error === "object" && "message" in error && typeof error.message === "string"
+    ? error.message
+    : fallback;
 
 export default function ExpensesPage() {
   const router = useRouter();
   const { addToast } = useToast();
+  const [isAdmin, setIsAdmin] = useState(false);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [approvalQueue, setApprovalQueue] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [activeCategories, setActiveCategories] = useState<ExpenseCategory[]>([]);
   const [authChecked, setAuthChecked] = useState(false);
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState<{ current_page: number; last_page: number; per_page: number; total: number } | null>(
-    null
+    null,
   );
   const [filters, setFilters] = useState({
     q: "",
@@ -60,10 +70,12 @@ export default function ExpensesPage() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingApprovalQueue, setLoadingApprovalQueue] = useState(false);
   const [createErrors, setCreateErrors] = useState<Errors>({});
   const [editErrors, setEditErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [processingStatusId, setProcessingStatusId] = useState<number | null>(null);
   const [createForm, setCreateForm] = useState({
     spent_at: today(),
     amount: "",
@@ -90,7 +102,7 @@ export default function ExpensesPage() {
         to: filters.to || undefined,
         category_id: filters.category_id ? Number(filters.category_id) : undefined,
       });
-      if (error) throw new Error(error.message ?? "一覧取得に失敗しました");
+      if (error) throw new Error(getApiErrorMessage(error, "一覧取得に失敗しました"));
       setExpenses(data?.data ?? []);
       setMeta(data?.meta ?? null);
     } catch (e: unknown) {
@@ -106,7 +118,7 @@ export default function ExpensesPage() {
     setCategoriesError(null);
     try {
       const { data, error } = await listExpenseCategories();
-      if (error) throw new Error(error.message ?? "カテゴリの取得に失敗しました");
+      if (error) throw new Error(getApiErrorMessage(error, "カテゴリの取得に失敗しました"));
       const sorted = (data ?? []).slice().sort((a, b) => {
         if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
         return a.sort_order - b.sort_order;
@@ -122,13 +134,34 @@ export default function ExpensesPage() {
     }
   }, [addToast]);
 
+  const fetchApprovalQueue = useCallback(async () => {
+    if (!isAdmin) return;
+
+    setLoadingApprovalQueue(true);
+    try {
+      const { data, error } = await listApprovalQueue({
+        status: "submitted",
+        sort: "spent_at",
+        order: "desc",
+      });
+      if (error) throw new Error(getApiErrorMessage(error, "承認待ち一覧の取得に失敗しました"));
+      setApprovalQueue(data?.data ?? []);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "承認待ち一覧の取得に失敗しました";
+      addToast({ variant: "destructive", title: "取得エラー", description: message });
+    } finally {
+      setLoadingApprovalQueue(false);
+    }
+  }, [addToast, isAdmin]);
+
   useEffect(() => {
     (async () => {
-      const { error } = await fetchMe();
+      const { data, error } = await fetchMe();
       if (error?.status === 401) {
         router.replace("/login");
         return;
       }
+      setIsAdmin(Boolean(data?.is_admin));
       setAuthChecked(true);
     })();
   }, [router]);
@@ -137,7 +170,8 @@ export default function ExpensesPage() {
     if (!authChecked) return;
     fetchExpenses();
     fetchCategories();
-  }, [authChecked, fetchCategories, fetchExpenses]);
+    fetchApprovalQueue();
+  }, [authChecked, fetchApprovalQueue, fetchCategories, fetchExpenses]);
 
   const handleFilterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +227,7 @@ export default function ExpensesPage() {
     const { error } = await createExpense(payload, idempotencyKeyRef.current);
     setSaving(false);
 
-    if (error?.status === 422) {
+    if (error?.status === 422 && "errors" in error) {
       setCreateErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
       return;
@@ -256,7 +290,7 @@ export default function ExpensesPage() {
     const { error } = await updateExpense(editing.id, payload);
     setUpdating(false);
 
-    if (error?.status === 422) {
+    if (error?.status === 422 && "errors" in error) {
       setEditErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
       return;
@@ -305,7 +339,91 @@ export default function ExpensesPage() {
     addToast({ title: "削除しました" });
   };
 
+  const handleSubmitExpense = async (expense: Expense) => {
+    setProcessingStatusId(expense.id);
+    const { error } = await submitExpense(expense.id, expense.lock_version);
+    setProcessingStatusId(null);
+
+    if (error?.status === 409) {
+      addToast({
+        variant: "destructive",
+        title: "申請失敗",
+        description: "他の更新と競合しました。最新の内容を再読み込みしてください。",
+      });
+      await fetchExpenses();
+      return;
+    }
+    if (error) {
+      addToast({ variant: "destructive", title: "申請失敗", description: `code ${error.status}` });
+      return;
+    }
+
+    await fetchExpenses();
+    if (isAdmin) await fetchApprovalQueue();
+    addToast({ title: "申請しました" });
+  };
+
+  const handleApproveExpense = async (expense: Expense) => {
+    setProcessingStatusId(expense.id);
+    const { error } = await approveExpense(expense.id, expense.lock_version);
+    setProcessingStatusId(null);
+
+    if (error?.status === 409) {
+      addToast({
+        variant: "destructive",
+        title: "承認失敗",
+        description: "他の更新と競合しました。最新の内容を再読み込みしてください。",
+      });
+    } else if (error) {
+      addToast({ variant: "destructive", title: "承認失敗", description: `code ${error.status}` });
+    } else {
+      addToast({ title: "承認しました" });
+    }
+
+    await fetchExpenses();
+    await fetchApprovalQueue();
+  };
+
+  const handleRejectExpense = async (expense: Expense) => {
+    const reason = window.prompt("却下理由（任意）", expense.rejection_reason ?? "");
+    if (reason === null) return;
+
+    setProcessingStatusId(expense.id);
+    const { error } = await rejectExpense(expense.id, expense.lock_version, reason);
+    setProcessingStatusId(null);
+
+    if (error?.status === 409) {
+      addToast({
+        variant: "destructive",
+        title: "却下失敗",
+        description: "他の更新と競合しました。最新の内容を再読み込みしてください。",
+      });
+    } else if (error) {
+      addToast({ variant: "destructive", title: "却下失敗", description: `code ${error.status}` });
+    } else {
+      addToast({ title: "却下しました" });
+    }
+
+    await fetchExpenses();
+    await fetchApprovalQueue();
+  };
+
   const fieldError = (errors: Errors, key: string) => errors?.[key]?.[0];
+  const canMutateDraft = (expense: Expense) => expense.status === "draft" || expense.status === "rejected";
+  const statusLabel = (status: Expense["status"]) =>
+    ({
+      draft: "下書き",
+      submitted: "申請中",
+      approved: "承認済み",
+      rejected: "却下",
+    })[status];
+  const statusBadgeClass = (status: Expense["status"]) =>
+    ({
+      draft: "bg-slate-100 text-slate-700",
+      submitted: "bg-amber-100 text-amber-800",
+      approved: "bg-emerald-100 text-emerald-700",
+      rejected: "bg-rose-100 text-rose-700",
+    })[status];
 
   return (
     <div className='min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 text-slate-900'>
@@ -402,7 +520,11 @@ export default function ExpensesPage() {
                   {!loadingCategories && categoriesError && (
                     <div className='flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800'>
                       <span>Failed to load categories</span>
-                      <Button type='button' size='sm' variant='outline' onClick={fetchCategories}>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        className='px-3 py-1 text-xs'
+                        onClick={fetchCategories}>
                         Retry
                       </Button>
                     </div>
@@ -495,7 +617,11 @@ export default function ExpensesPage() {
                   <p className='text-xs text-slate-500'>最新順に並びます</p>
                 </div>
                 <div className='flex items-center gap-2'>
-                  <Button variant='outline' size='sm' onClick={prevPage} disabled={!meta || meta.current_page <= 1}>
+                  <Button
+                    variant='outline'
+                    className='px-3 py-1 text-xs'
+                    onClick={prevPage}
+                    disabled={!meta || meta.current_page <= 1}>
                     前へ
                   </Button>
                   <span className='text-sm text-slate-600'>
@@ -503,7 +629,7 @@ export default function ExpensesPage() {
                   </span>
                   <Button
                     variant='outline'
-                    size='sm'
+                    className='px-3 py-1 text-xs'
                     onClick={nextPage}
                     disabled={!meta || meta.current_page >= meta.last_page}>
                     次へ
@@ -560,11 +686,15 @@ export default function ExpensesPage() {
                             <Badge className='bg-emerald-50 text-emerald-700'>
                               {expense.category?.name ?? "未分類"}
                             </Badge>
+                            <Badge className={statusBadgeClass(expense.status)}>{statusLabel(expense.status)}</Badge>
                             <p className='text-xs text-slate-500'>{expense.memo ?? "—"}</p>
+                            {expense.rejection_reason && (
+                              <p className='text-xs text-rose-600'>却下理由: {expense.rejection_reason}</p>
+                            )}
                           </TableCell>
                           <TableCell className='text-sm text-slate-700'>
                             {new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium" }).format(
-                              new Date(expense.spent_at)
+                              new Date(expense.spent_at),
                             )}
                           </TableCell>
                           <TableCell className='text-right text-base font-bold text-emerald-600'>
@@ -578,10 +708,23 @@ export default function ExpensesPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align='end'>
-                                <DropdownMenuItem onSelect={() => openEdit(expense)}>編集</DropdownMenuItem>
-                                <DropdownMenuItem className='text-red-600' onSelect={() => handleDelete(expense.id)}>
-                                  削除
-                                </DropdownMenuItem>
+                                {canMutateDraft(expense) && (
+                                  <DropdownMenuItem onSelect={() => openEdit(expense)}>編集</DropdownMenuItem>
+                                )}
+                                {canMutateDraft(expense) && (
+                                  <DropdownMenuItem
+                                    onSelect={() => {
+                                      if (processingStatusId === expense.id) return;
+                                      void handleSubmitExpense(expense);
+                                    }}>
+                                    {processingStatusId === expense.id ? "申請中..." : "申請"}
+                                  </DropdownMenuItem>
+                                )}
+                                {canMutateDraft(expense) && (
+                                  <DropdownMenuItem className='text-red-600' onSelect={() => handleDelete(expense.id)}>
+                                    削除
+                                  </DropdownMenuItem>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -592,6 +735,95 @@ export default function ExpensesPage() {
               </div>
             </div>
           </div>
+
+          {isAdmin && (
+            <div className='rounded-2xl border border-slate-200 bg-white/95 shadow-lg shadow-slate-100 backdrop-blur'>
+              <div className='flex items-center justify-between border-b border-slate-100 px-6 py-4'>
+                <div>
+                  <h2 className='text-lg font-semibold text-slate-900'>承認待ちキュー</h2>
+                  <p className='text-xs text-slate-500'>申請中の支出を承認または却下します</p>
+                </div>
+                <Button
+                  variant='outline'
+                  className='px-3 py-1 text-xs'
+                  onClick={fetchApprovalQueue}
+                  disabled={loadingApprovalQueue}>
+                  再取得
+                </Button>
+              </div>
+              <div className='p-2'>
+                <Table className='divide-y divide-slate-100'>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className='text-slate-500'>申請者</TableHead>
+                      <TableHead className='text-slate-500'>カテゴリ</TableHead>
+                      <TableHead className='text-slate-500'>日付</TableHead>
+                      <TableHead className='text-right text-slate-500'>金額</TableHead>
+                      <TableHead className='text-right text-slate-500'>承認</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loadingApprovalQueue &&
+                      Array.from({ length: 3 }).map((_, i) => (
+                        <TableRow key={`approval-sk-${i}`}>
+                          <TableCell><Skeleton className='h-4 w-24' /></TableCell>
+                          <TableCell><Skeleton className='h-4 w-20' /></TableCell>
+                          <TableCell><Skeleton className='h-4 w-20' /></TableCell>
+                          <TableCell className='text-right'><Skeleton className='ml-auto h-4 w-16' /></TableCell>
+                          <TableCell className='text-right'><Skeleton className='ml-auto h-8 w-24' /></TableCell>
+                        </TableRow>
+                      ))}
+                    {!loadingApprovalQueue && approvalQueue.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className='py-6 text-center text-sm text-slate-500'>
+                          承認待ちの申請はありません。
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {!loadingApprovalQueue &&
+                      approvalQueue.map((expense) => (
+                        <TableRow key={`approval-${expense.id}`} className='hover:bg-slate-50/80'>
+                          <TableCell className='text-sm text-slate-700'>
+                            <div>{expense.user?.name ?? "—"}</div>
+                            <div className='text-xs text-slate-500'>{expense.user?.email ?? ""}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className='bg-amber-100 text-amber-800'>
+                              {expense.category?.name ?? "未分類"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className='text-sm text-slate-700'>
+                            {new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium" }).format(
+                              new Date(expense.spent_at),
+                            )}
+                          </TableCell>
+                          <TableCell className='text-right text-base font-bold text-amber-700'>
+                            ¥{expense.amount.toLocaleString()}
+                          </TableCell>
+                          <TableCell className='text-right'>
+                            <div className='flex justify-end gap-2'>
+                              <Button
+                                className='px-3 py-1 text-xs'
+                                onClick={() => handleApproveExpense(expense)}
+                                disabled={processingStatusId === expense.id}>
+                                承認
+                              </Button>
+                              <Button
+                                variant='outline'
+                                className='px-3 py-1 text-xs'
+                                onClick={() => handleRejectExpense(expense)}
+                                disabled={processingStatusId === expense.id}>
+                                却下
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 

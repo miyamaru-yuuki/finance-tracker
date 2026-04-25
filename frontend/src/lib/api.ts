@@ -146,6 +146,7 @@ type ListExpenseParams = Partial<{
   to: string;
   min_amount: number;
   max_amount: number;
+  status: "draft" | "submitted" | "approved" | "rejected";
 }>;
 
 export async function listExpenses(params: ListExpenseParams = {}) {
@@ -174,6 +175,50 @@ export async function createExpense(payload: ExpenseCreateRequest, idempotencyKe
     body: JSON.stringify(payload),
     headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
+}
+
+export async function submitExpense(id: number, lockVersion: number) {
+  return apiFetch<Expense>(`/api/expenses/${id}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ lock_version: lockVersion }),
+  });
+}
+
+export async function approveExpense(id: number, lockVersion: number) {
+  return apiFetch<Expense>(`/api/expenses/${id}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ lock_version: lockVersion }),
+  });
+}
+
+export async function rejectExpense(id: number, lockVersion: number, rejectionReason?: string) {
+  return apiFetch<Expense>(`/api/expenses/${id}/reject`, {
+    method: "POST",
+    body: JSON.stringify({
+      lock_version: lockVersion,
+      rejection_reason: rejectionReason || null,
+    }),
+  });
+}
+
+export async function listApprovalQueue(params: ListExpenseParams = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    search.set(k, String(v));
+  });
+  const qs = search.toString();
+  const path = qs ? `/api/expenses/approval-queue?${qs}` : "/api/expenses/approval-queue";
+  return apiFetch<{
+    data: Expense[];
+    meta: {
+      current_page: number;
+      last_page: number;
+      per_page: number;
+      total: number;
+    };
+    links: Record<string, string | null>;
+  }>(path);
 }
 
 export async function updateExpense(id: number, payload: ExpenseUpdateRequest) {

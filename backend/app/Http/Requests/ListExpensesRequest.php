@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Expense;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,12 @@ class ListExpensesRequest extends FormRequest
             'to' => ['sometimes', 'date'],
             'min_amount' => ['sometimes', 'integer', 'min:1'],
             'max_amount' => ['sometimes', 'integer', 'min:1'],
+            'status' => ['sometimes', Rule::in([
+                Expense::STATUS_DRAFT,
+                Expense::STATUS_SUBMITTED,
+                Expense::STATUS_APPROVED,
+                Expense::STATUS_REJECTED,
+            ])],
         ];
     }
 }

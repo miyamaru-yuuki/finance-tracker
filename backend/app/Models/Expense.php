@@ -10,6 +10,11 @@ class Expense extends Model
 {
     use HasFactory;
 
+    public const STATUS_DRAFT = 'draft';
+    public const STATUS_SUBMITTED = 'submitted';
+    public const STATUS_APPROVED = 'approved';
+    public const STATUS_REJECTED = 'rejected';
+
     protected $fillable = [
         'user_id',
         'expense_category_id',
@@ -19,10 +24,17 @@ class Expense extends Model
         'note',
         'idempotency_key',
         'lock_version',
+        'status',
+        'submitted_at',
+        'decided_at',
+        'decided_by',
+        'rejection_reason',
     ];
 
     protected $casts = [
         'spent_on' => 'date',
+        'submitted_at' => 'datetime',
+        'decided_at' => 'datetime',
     ];
 
     public function user()
@@ -33,6 +45,11 @@ class Expense extends Model
     public function expenseCategory()
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
+    }
+
+    public function decidedBy()
+    {
+        return $this->belongsTo(User::class, 'decided_by');
     }
 
     /* -----------------------------------------------------------------
@@ -74,6 +91,10 @@ class Expense extends Model
             });
         }
 
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
         return $query;
     }
 
@@ -106,5 +127,27 @@ class Expense extends Model
     public function setMemoAttribute($value): void
     {
         $this->attributes['note'] = $value;
+    }
+
+    public function canBeEditedBy(User $user): bool
+    {
+        return $this->user_id === $user->id
+            && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_REJECTED], true);
+    }
+
+    public function canBeSubmittedBy(User $user): bool
+    {
+        return $this->user_id === $user->id
+            && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_REJECTED], true);
+    }
+
+    public function canBeApprovedBy(User $user): bool
+    {
+        return $user->isAdmin() && $this->status === self::STATUS_SUBMITTED;
+    }
+
+    public function canBeRejectedBy(User $user): bool
+    {
+        return $user->isAdmin() && $this->status === self::STATUS_SUBMITTED;
     }
 }

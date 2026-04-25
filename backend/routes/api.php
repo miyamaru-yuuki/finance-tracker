@@ -17,6 +17,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('admin/expense-categories/fixed', [ExpenseCategoryAdminController::class, 'storeFixed']);
 
+    Route::get('expenses/approval-queue', [ExpenseController::class, 'approvalQueue']);
+    Route::post('expenses/{id}/submit', [ExpenseController::class, 'submit']);
+    Route::post('expenses/{id}/approve', [ExpenseController::class, 'approve']);
+    Route::post('expenses/{id}/reject', [ExpenseController::class, 'reject']);
     Route::apiResource('expenses', ExpenseController::class);
 
     Route::get('reports/summary', [ReportController::class, 'summary']);

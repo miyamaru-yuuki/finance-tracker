@@ -25,6 +25,8 @@ class ExpenseFactory extends Factory
             'amount' => $this->faker->numberBetween(100, 10000),
             'category' => $this->faker->randomElement(['food', 'transport', 'other']),
             'note' => $this->faker->optional()->sentence(5),
+            'lock_version' => 1,
+            'status' => Expense::STATUS_DRAFT,
         ];
     }
 
