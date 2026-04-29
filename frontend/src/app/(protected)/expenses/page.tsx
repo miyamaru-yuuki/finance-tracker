@@ -161,9 +161,15 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     void fetchExpenses();
+  }, [fetchExpenses]);
+
+  useEffect(() => {
     void fetchCategories();
+  }, [fetchCategories]);
+
+  useEffect(() => {
     void fetchApprovalQueue();
-  }, [fetchApprovalQueue, fetchCategories, fetchExpenses]);
+  }, [fetchApprovalQueue]);
 
   useEffect(() => {
     if (activeCategories.length === 0) return;
@@ -327,7 +333,11 @@ export default function ExpensesPage() {
       return;
     }
 
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    if (meta && meta.current_page > 1 && expenses.length === 1) {
+      setPage((prev) => prev - 1);
+    } else {
+      await fetchExpenses();
+    }
     addToast({ title: "削除しました" });
   };
 
@@ -588,8 +598,9 @@ export default function ExpensesPage() {
                   <Badge className='bg-slate-100 text-slate-700'>{meta?.total ?? expenses.length} 件</Badge>
                 </div>
 
-                <div className='mt-4 overflow-hidden rounded-xl border border-slate-200'>
-                  <Table>
+                <div className='mt-4 rounded-xl border border-slate-200'>
+                  <div className='overflow-x-auto overflow-y-visible'>
+                    <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>日付</TableHead>
@@ -655,7 +666,8 @@ export default function ExpensesPage() {
                         ))
                       )}
                     </TableBody>
-                  </Table>
+                    </Table>
+                  </div>
                 </div>
 
                 <div className='mt-4 flex items-center justify-between'>

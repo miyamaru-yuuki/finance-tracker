@@ -38,6 +38,10 @@ export default function ReportsPage() {
     month: currentMonth(),
     category_id: "",
   });
+  const [appliedFilters, setAppliedFilters] = useState<{ month: string; category_id: string }>({
+    month: currentMonth(),
+    category_id: "",
+  });
 
   const activeCategories = useMemo(
     () => categories.filter((c) => c.is_active),
@@ -59,8 +63,8 @@ export default function ReportsPage() {
 
   const loadSummary = useCallback(async () => {
     setLoading(true);
-    const categoryIdNum = filters.category_id ? Number(filters.category_id) : undefined;
-    const { data, error } = await fetchSummary(filters.month, categoryIdNum);
+    const categoryIdNum = appliedFilters.category_id ? Number(appliedFilters.category_id) : undefined;
+    const { data, error } = await fetchSummary(appliedFilters.month, categoryIdNum);
     if (error) {
       addToast({ variant: "destructive", title: "取得に失敗しました", description: error.message ?? "レポートを取得できませんでした" });
       setSummary(null);
@@ -68,17 +72,23 @@ export default function ReportsPage() {
       setSummary(data ?? null);
     }
     setLoading(false);
-  }, [addToast, filters.category_id, filters.month]);
+  }, [addToast, appliedFilters.category_id, appliedFilters.month]);
 
   useEffect(() => {
     void (async () => {
-      await Promise.all([loadCategories(), loadSummary()]);
+      await loadCategories();
     })();
-  }, [loadCategories, loadSummary]);
+  }, [loadCategories]);
+
+  useEffect(() => {
+    void (async () => {
+      await loadSummary();
+    })();
+  }, [loadSummary]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void loadSummary();
+    setAppliedFilters({ ...filters });
   };
 
   const totalAmount = summary?.total_amount ?? 0;
@@ -121,7 +131,11 @@ export default function ReportsPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => setFilters({ month: currentMonth(), category_id: "" })}
+            onClick={() => {
+              const nextFilters = { month: currentMonth(), category_id: "" };
+              setFilters(nextFilters);
+              setAppliedFilters(nextFilters);
+            }}
           >
             今月にリセット
           </Button>
@@ -132,7 +146,7 @@ export default function ReportsPage() {
         <Card className="col-span-2">
           <CardHeader>
             <CardTitle>合計</CardTitle>
-            <CardDescription>{filters.month} の支出合計</CardDescription>
+            <CardDescription>{appliedFilters.month} の支出合計</CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (

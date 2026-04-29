@@ -341,8 +341,9 @@ export default function CategoriesPage() {
             <Badge className="bg-slate-100 text-slate-700">{categories.length} 件</Badge>
           </div>
 
-          <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
-            <Table>
+          <div className="mt-4 rounded-xl border border-slate-200">
+            <div className="overflow-x-auto overflow-y-visible">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>名前</TableHead>
@@ -388,7 +389,8 @@ export default function CategoriesPage() {
                   ))
                 )}
               </TableBody>
-            </Table>
+              </Table>
+            </div>
           </div>
         </section>
       </div>
