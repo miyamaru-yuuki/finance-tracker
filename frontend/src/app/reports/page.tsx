@@ -23,10 +23,11 @@ import {
 } from "../expenses/ui-kit";
 import { ExpenseCategory } from "../../lib/api-types";
 import { fetchMe, fetchSummary, listExpenseCategories } from "../../lib/api";
+import { formatLocalMonth } from "../../lib/date";
 
 type SummaryResponse = Awaited<ReturnType<typeof fetchSummary>>["data"];
 
-const currentMonth = () => new Date().toISOString().slice(0, 7); // YYYY-MM
+const currentMonth = () => formatLocalMonth();
 
 export default function ReportsPage() {
   const router = useRouter();
@@ -85,8 +86,9 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (!authChecked) return;
-    loadCategories();
-    loadSummary();
+    void (async () => {
+      await Promise.all([loadCategories(), loadSummary()]);
+    })();
   }, [authChecked, loadCategories, loadSummary]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -233,4 +235,3 @@ export default function ReportsPage() {
     </div>
   );
 }
-

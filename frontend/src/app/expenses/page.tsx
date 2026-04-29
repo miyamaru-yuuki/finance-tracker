@@ -39,10 +39,11 @@ import {
   submitExpense,
   updateExpense,
 } from "../../lib/api";
+import { formatLocalDate } from "../../lib/date";
 
 type Errors = ValidationError["errors"] | undefined;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => formatLocalDate();
 const getApiErrorMessage = (error: unknown, fallback: string) =>
   error && typeof error === "object" && "message" in error && typeof error.message === "string"
     ? error.message

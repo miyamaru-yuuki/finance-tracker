@@ -1,60 +1,126 @@
-# Finance Tracker (Laravel API + Next.js)
+# Finance Tracker
+
+Laravel 12 API と Next.js App Router で構成した家計・経費管理アプリです。  
+Cookie ベースの Sanctum 認証でログインし、支出管理、カテゴリ管理、月次レポート、承認フローを操作できます。
+
+## 構成
+
+- `backend`: Laravel API
+- `frontend`: Next.js フロントエンド
 
 ## 起動方法
-- バックエンド: `cd backend && php artisan serve` (デフォルト `http://localhost:8000`)
-- フロントエンド: `cd frontend && npm run dev` (デフォルト `http://localhost:3000`)
-- フロントとAPIのホスト/ポートが異なる場合は `NEXT_PUBLIC_API_BASE_URL` を設定。APIが認証を要求するため、Bearerトークンを付与する場合は `NEXT_PUBLIC_API_TOKEN` を設定してください。
 
-## 認証 (Sanctum)
-Bearer Token（personal access token）を使用します。作成例:
+1. バックエンドを起動
+
 ```bash
 cd backend
-php artisan tinker
->>> $user = \\App\\Models\\User::first();
->>> $user->createToken('cli')->plainTextToken;
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan db:seed
+php artisan serve
 ```
-取得した文字列を `Authorization: Bearer <token>` として利用。
 
-## OpenAPI / Swagger
+2. フロントエンドを起動
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+デフォルトURL:
+
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:8000`
 - Swagger UI: `http://localhost:8000/docs`
-- OpenAPI JSON: `http://localhost:8000/docs/openapi.json`
-- 生成: `cd backend && php artisan l5-swagger:generate`（`storage/api-docs/openapi.json` に出力）
-- 型生成: `cd frontend && npx openapi-typescript ../backend/storage/api-docs/openapi.json -o src/lib/api-types.ts`
 
-## API (Laravel, `auth:sanctum`)
+`NEXT_PUBLIC_API_BASE_URL` を設定すると、フロントエンドの接続先APIを変更できます。  
+例: `.env.local`
 
-| Method | Path | 説明 | 成功レスポンス |
-| --- | --- | --- | --- |
-| GET | /api/expense-categories | 自分のアクティブカテゴリ一覧 (sort_order asc, name asc) | 200 `{ data: ExpenseCategory[] }` |
-| POST | /api/expense-categories | カテゴリ作成 (is_active=true 固定) | 201 `{ data: ExpenseCategory }` |
-| PATCH | /api/expense-categories/{id} | カテゴリ更新 (name/slug/sort_order/is_active) | 200 `{ data: ExpenseCategory }` |
-| GET | /api/expenses | 自分の支出一覧 | 200 `{ data: Expense[] }` |
-| GET | /api/expenses/{id} | 支出詳細（自分のみ） | 200 `{ data: Expense }` |
-| POST | /api/expenses | 支出作成 | 201 `{ data: Expense }` |
-| PATCH | /api/expenses/{id} | 支出更新 | 200 `{ data: Expense }` |
-| DELETE | /api/expenses/{id} | 支出削除 | 204 |
+```bash
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+```
 
-### スキーマ
-- ExpenseCategory: `id, name, slug, sort_order, is_active`
-- Expense: `id, spent_at (date), amount, expense_category_id, category (ExpenseCategory), memo, created_at, updated_at`
+## 認証
 
-### バリデーション要点
-- カテゴリ作成: name|required|max:50, slug|required|regex ^[a-z0-9_]+$|unique per user, sort_order|integer, is_active=true 固定
-- カテゴリ更新: name/slug/sort_order/is_active を sometimes、slug はユーザー内ユニーク
-- 支出作成: expense_category_id|required|exists:expense_categories,id,user_id=auth,is_active=true / spent_at|required|date / amount|required|integer|min:1 / memo|nullable|max:255
-- 支出更新: 上記を個別に更新可（PATCH）。他ユーザーのデータは 404。
-- is_active=false のカテゴリを指定すると 422。
+このアプリのフロントエンドは Bearer トークンではなく、Sanctum の Cookie セッション認証を使います。
 
-## フロント (Next.js / App Router)
-- 画面: `/expenses`
-- 機能: カテゴリ選択付き追加フォーム、一覧、インライン編集、削除
-- API 呼び出し: `fetch(<API_BASE>/api/..., { headers: { Authorization: Bearer <NEXT_PUBLIC_API_TOKEN> }})`
+- ログイン時に `/sanctum/csrf-cookie` を取得
+- `/login` にメールアドレスとパスワードを送信
+- 以後は `credentials: "include"` でAPIを呼び出し
 
-## データベース
-- SQLite: `backend/database/database.sqlite`
-- マイグレーション: `expense_categories` テーブル、`expenses` に `user_id` / `expense_category_id` を追加
-- シード: `ExpenseSeeder` がユーザー・カテゴリ・支出のサンプルを投入
+API単体の検証用として、`POST /api/tokens` による personal access token 発行エンドポイントも残していますが、Next.js 側の通常フローでは使っていません。
+
+## 開発用ユーザー
+
+シーダー実行後、以下の10ユーザーを利用できます。全員のパスワードは `password` です。
+
+- 管理者: `demo@example.com`
+- 一般ユーザー: `kenta@example.com`
+- 一般ユーザー: `misaki@example.com`
+- 一般ユーザー: `shota@example.com`
+- 一般ユーザー: `yui@example.com`
+- 一般ユーザー: `daiki@example.com`
+- 一般ユーザー: `ayaka@example.com`
+- 一般ユーザー: `ren@example.com`
+- 一般ユーザー: `hina@example.com`
+- 一般ユーザー: `yuto@example.com`
+
+## 主な機能
+
+- ログイン / ログアウト
+- 支出の作成、更新、削除
+- 支出一覧の検索、絞り込み、ページネーション
+- 支出申請、承認、却下
+- 個人カテゴリの管理
+- 管理者による固定カテゴリ作成
+- 月次サマリー表示
+- OpenAPI / Swagger ドキュメント生成
+
+## API概要
+
+主な認証付きエンドポイント:
+
+- `GET /api/me`
+- `GET /api/expense-categories`
+- `POST /api/expense-categories`
+- `PATCH /api/expense-categories/{id}`
+- `DELETE /api/expense-categories/{id}`
+- `GET /api/expenses`
+- `POST /api/expenses`
+- `PATCH /api/expenses/{id}`
+- `DELETE /api/expenses/{id}`
+- `POST /api/expenses/{id}/submit`
+- `POST /api/expenses/{id}/approve`
+- `POST /api/expenses/{id}/reject`
+- `GET /api/expenses/approval-queue`
+- `GET /api/reports/summary`
+
+## OpenAPI / 型生成
+
+バックエンドでOpenAPIを生成:
+
+```bash
+cd backend
+php artisan l5-swagger:generate
+```
+
+フロントエンドの型を再生成:
+
+```bash
+cd frontend
+npm run gen:api
+```
 
 ## テスト
-`cd backend && php artisan test`  
-Feature テストでカテゴリ/支出のCRUD、バリデーション、ユーザー境界、認証(401)をカバー済み。
+
+バックエンド:
+
+```bash
+cd backend
+php artisan test
+```
+
+現状、Feature テストで認証、カテゴリ、支出 CRUD、排他制御、冪等性、監査ログ、承認フロー、レポートをカバーしています。
