@@ -1,10 +1,11 @@
 // "use client" because it uses usePathname and client-side state.
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { fetchMe, logout } from "../../lib/api";
+import { logout } from "../../lib/api";
+import type { AuthUser } from "../auth/AuthProvider";
 
 type NavItem = {
   label: string;
@@ -20,13 +21,17 @@ const navItems: NavItem[] = [
   { label: "設定", comingSoon: true },
 ];
 
-export function LayoutShell({ children }: { children: React.ReactNode }) {
+export function LayoutShell({
+  children,
+  user,
+}: {
+  children: React.ReactNode;
+  user: AuthUser;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [user, setUser] = useState<{ id: number; name: string; email: string } | null>(null);
-  const [authResolved, setAuthResolved] = useState(false);
 
   const items = useMemo(
     () =>
@@ -37,37 +42,15 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     [pathname],
   );
 
-  useEffect(() => {
-    let active = true;
-    const loadUser = async () => {
-      const { data } = await fetchMe();
-      if (!active) return;
-      setUser(data ?? null);
-      setAuthResolved(true);
-    };
-    loadUser();
-    return () => {
-      active = false;
-    };
-  }, [pathname]);
-
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
       await logout();
-      setUser(null);
     } finally {
       setLoggingOut(false);
       router.push("/login");
     }
   };
-
-  const isLoginPage = pathname === "/login";
-  const showNavigation = !isLoginPage && authResolved && user !== null;
-
-  if (!showNavigation) {
-    return <>{children}</>;
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 md:pl-64">

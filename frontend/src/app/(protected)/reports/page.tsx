@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Badge,
   Button,
@@ -20,20 +19,18 @@ import {
   TableHeader,
   TableRow,
   useToast,
-} from "../expenses/ui-kit";
-import { ExpenseCategory } from "../../lib/api-types";
-import { fetchMe, fetchSummary, listExpenseCategories } from "../../lib/api";
-import { formatLocalMonth } from "../../lib/date";
+} from "../../expenses/ui-kit";
+import { ExpenseCategory } from "../../../lib/api-types";
+import { fetchSummary, listExpenseCategories } from "../../../lib/api";
+import { formatLocalMonth } from "../../../lib/date";
 
 type SummaryResponse = Awaited<ReturnType<typeof fetchSummary>>["data"];
 
 const currentMonth = () => formatLocalMonth();
 
 export default function ReportsPage() {
-  const router = useRouter();
   const { addToast } = useToast();
 
-  const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<SummaryResponse>(null);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
@@ -74,26 +71,14 @@ export default function ReportsPage() {
   }, [addToast, filters.category_id, filters.month]);
 
   useEffect(() => {
-    (async () => {
-      const { error } = await fetchMe();
-      if (error?.status === 401) {
-        router.replace("/login");
-        return;
-      }
-      setAuthChecked(true);
-    })();
-  }, [router]);
-
-  useEffect(() => {
-    if (!authChecked) return;
     void (async () => {
       await Promise.all([loadCategories(), loadSummary()]);
     })();
-  }, [authChecked, loadCategories, loadSummary]);
+  }, [loadCategories, loadSummary]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loadSummary();
+    void loadSummary();
   };
 
   const totalAmount = summary?.total_amount ?? 0;
