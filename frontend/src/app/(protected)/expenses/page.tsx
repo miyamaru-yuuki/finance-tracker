@@ -66,6 +66,12 @@ export default function ExpensesPage() {
     to: "",
     category_id: "",
   });
+  const [appliedFilters, setAppliedFilters] = useState({
+    q: "",
+    from: "",
+    to: "",
+    category_id: "",
+  });
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,10 +102,10 @@ export default function ExpensesPage() {
     try {
       const { data, error } = await listExpenses({
         page,
-        q: filters.q || undefined,
-        from: filters.from || undefined,
-        to: filters.to || undefined,
-        category_id: filters.category_id ? Number(filters.category_id) : undefined,
+        q: appliedFilters.q || undefined,
+        from: appliedFilters.from || undefined,
+        to: appliedFilters.to || undefined,
+        category_id: appliedFilters.category_id ? Number(appliedFilters.category_id) : undefined,
       });
       if (error) throw new Error(getApiErrorMessage(error, "一覧取得に失敗しました"));
       setExpenses(data?.data ?? []);
@@ -110,7 +116,7 @@ export default function ExpensesPage() {
     } finally {
       setLoading(false);
     }
-  }, [addToast, filters.category_id, filters.from, filters.q, filters.to, page]);
+  }, [addToast, appliedFilters.category_id, appliedFilters.from, appliedFilters.q, appliedFilters.to, page]);
 
   const fetchCategories = useCallback(async () => {
     setLoadingCategories(true);
@@ -170,6 +176,7 @@ export default function ExpensesPage() {
   const handleFilterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
+    setAppliedFilters({ ...filters });
   };
 
   const nextPage = () => {
@@ -476,7 +483,9 @@ export default function ExpensesPage() {
                 type='button'
                 variant='outline'
                 onClick={() => {
-                  setFilters({ q: "", from: "", to: "", category_id: "" });
+                  const nextFilters = { q: "", from: "", to: "", category_id: "" };
+                  setFilters(nextFilters);
+                  setAppliedFilters(nextFilters);
                   setPage(1);
                 }}>
                 クリア
