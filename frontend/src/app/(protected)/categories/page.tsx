@@ -88,13 +88,12 @@ export default function CategoriesPage() {
   }, [fetchCategories]);
 
   useEffect(() => {
-    if (!loading) {
-      const nextSortOrder = String(categories.length + 1);
-      setCreateForm({ name: "", slug: "", sort_order: nextSortOrder });
-      setCreateErrors({});
-      setFixedForm({ name: "", slug: "", sort_order: nextSortOrder });
-      setFixedErrors({});
-    }
+    if (loading) return;
+
+    const nextSortOrder = String(categories.length + 1);
+
+    setCreateForm((prev) => (prev.sort_order ? prev : { ...prev, sort_order: nextSortOrder }));
+    setFixedForm((prev) => (prev.sort_order ? prev : { ...prev, sort_order: nextSortOrder }));
   }, [loading, categories.length]);
 
   const validateCategory = (form: typeof createForm) => {
@@ -137,15 +136,16 @@ export default function CategoriesPage() {
         throw new Error(error.message ?? "作成に失敗しました");
       }
       if (data) {
-        setCategories((prev) =>
-          [...prev, data].sort((a, b) => {
+        setCategories((prev) => {
+          const nextCategories = [...prev, data].sort((a, b) => {
             if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
             return a.sort_order - b.sort_order;
-          }),
-        );
+          });
+          setCreateForm({ name: "", slug: "", sort_order: String(nextCategories.length + 1) });
+          setCreateErrors({});
+          return nextCategories;
+        });
       }
-      setCreateForm({ name: "", slug: "", sort_order: String(categories.length + 1) });
-      setCreateErrors({});
       addToast({ variant: "success", title: "カテゴリを作成しました" });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "作成に失敗しました";
@@ -180,15 +180,16 @@ export default function CategoriesPage() {
         throw new Error(error.message ?? "作成に失敗しました");
       }
       if (data) {
-        setCategories((prev) =>
-          [...prev, data].sort((a, b) => {
+        setCategories((prev) => {
+          const nextCategories = [...prev, data].sort((a, b) => {
             if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
             return a.sort_order - b.sort_order;
-          }),
-        );
+          });
+          setFixedForm({ name: "", slug: "", sort_order: String(nextCategories.length + 1) });
+          setFixedErrors({});
+          return nextCategories;
+        });
       }
-      setFixedForm({ name: "", slug: "", sort_order: String(categories.length + 1) });
-      setFixedErrors({});
       addToast({ variant: "success", title: "固定カテゴリを作成しました" });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "作成に失敗しました";
