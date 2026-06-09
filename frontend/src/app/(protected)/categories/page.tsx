@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
   useToast,
-} from "../../expenses/ui-kit";
+} from "@/components/ui-kit";
 import { ExpenseCategory, ValidationError } from "../../../lib/api-types";
 import {
   createExpenseCategory,

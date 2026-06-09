@@ -24,7 +24,7 @@ import {
   TableRow,
   Textarea,
   useToast,
-} from "../../expenses/ui-kit";
+} from "@/components/ui-kit";
 import { Expense, ExpenseCategory, ValidationError } from "../../../lib/api-types";
 import {
   approveExpense,

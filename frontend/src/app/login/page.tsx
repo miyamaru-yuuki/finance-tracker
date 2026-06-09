@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { login } from "../../lib/api";
-import { Button, Input, Label, useToast } from "../expenses/ui-kit";
+import { Button, Input, Label, useToast } from "@/components/ui-kit";
 
 export default function LoginPage() {
   const router = useRouter();

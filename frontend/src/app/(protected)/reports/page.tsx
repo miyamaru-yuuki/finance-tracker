@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
   useToast,
-} from "../../expenses/ui-kit";
+} from "@/components/ui-kit";
 import { ExpenseCategory } from "../../../lib/api-types";
 import { fetchSummary, listExpenseCategories } from "../../../lib/api";
 import { formatLocalMonth } from "../../../lib/date";
