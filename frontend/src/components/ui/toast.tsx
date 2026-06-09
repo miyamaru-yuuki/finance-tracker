@@ -7,7 +7,7 @@ export type Toast = {
   id: number;
   title?: string;
   description?: string;
-  variant?: "default" | "destructive";
+  variant?: "default" | "destructive" | "success";
 };
 
 type ToastContextValue = {
@@ -45,7 +45,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 className={`rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm transition ${
                   toast.variant === "destructive"
                     ? "border-red-200 bg-white text-red-700"
-                    : "border-slate-200 bg-white text-slate-900"
+                    : toast.variant === "success"
+                      ? "border-emerald-200 bg-white text-emerald-700"
+                      : "border-slate-200 bg-white text-slate-900"
                 }`}
               >
                 {toast.title && <p className="text-sm font-semibold">{toast.title}</p>}

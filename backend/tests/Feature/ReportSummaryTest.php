@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Budget;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
@@ -15,7 +16,9 @@ class ReportSummaryTest extends TestCase
     use RefreshDatabase;
 
     private User $user;
+
     private ExpenseCategory $food;
+
     private ExpenseCategory $transport;
 
     protected function setUp(): void
@@ -90,5 +93,63 @@ class ReportSummaryTest extends TestCase
     {
         $this->getJson('/api/reports/summary')->assertStatus(422);
         $this->getJson('/api/reports/summary?month=2026-13')->assertStatus(422);
+    }
+
+    public function test_budget_summary_returns_budget_usage_by_category(): void
+    {
+        Budget::factory()->for($this->food, 'expenseCategory')->create([
+            'month' => '2026-02-01',
+            'amount' => 2000,
+        ]);
+        Budget::factory()->for($this->transport, 'expenseCategory')->create([
+            'month' => '2026-02-01',
+            'amount' => 1000,
+        ]);
+
+        Expense::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-05'),
+            'amount' => 1600,
+        ]);
+        Expense::factory()->for($this->user, 'user')->for($this->transport, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-06'),
+            'amount' => 1200,
+        ]);
+
+        $res = $this->getJson('/api/reports/budget-summary?month=2026-02');
+        $res->assertOk();
+
+        $data = $res->json('data');
+        $this->assertEquals('2026-02', $data['month']);
+        $this->assertEquals(1, $data['over_budget_count']);
+        $this->assertEquals(1, $data['warning_count']);
+
+        $byCategory = collect($data['by_category'])->keyBy('category_id');
+        $this->assertEquals(2000, $byCategory[$this->food->id]['budget_amount']);
+        $this->assertEquals(1600, $byCategory[$this->food->id]['spent_amount']);
+        $this->assertEquals(400, $byCategory[$this->food->id]['remaining_amount']);
+        $this->assertEquals(80.0, $byCategory[$this->food->id]['usage_rate']);
+        $this->assertEquals('warning', $byCategory[$this->food->id]['alert_level']);
+
+        $this->assertEquals(-200, $byCategory[$this->transport->id]['remaining_amount']);
+        $this->assertEquals(120.0, $byCategory[$this->transport->id]['usage_rate']);
+        $this->assertEquals('danger', $byCategory[$this->transport->id]['alert_level']);
+    }
+
+    public function test_budget_summary_includes_spent_category_without_budget(): void
+    {
+        Expense::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-05'),
+            'amount' => 1600,
+        ]);
+
+        $res = $this->getJson('/api/reports/budget-summary?month=2026-02');
+        $res->assertOk();
+
+        $row = collect($res->json('data.by_category'))->firstWhere('category_id', $this->food->id);
+        $this->assertNull($row['budget_amount']);
+        $this->assertEquals(1600, $row['spent_amount']);
+        $this->assertNull($row['remaining_amount']);
+        $this->assertNull($row['usage_rate']);
+        $this->assertEquals('normal', $row['alert_level']);
     }
 }

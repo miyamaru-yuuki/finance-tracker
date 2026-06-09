@@ -21,18 +21,24 @@ import {
   useToast,
 } from "@/components/ui-kit";
 import { ExpenseCategory } from "../../../lib/api-types";
-import { fetchSummary, listExpenseCategories } from "../../../lib/api";
+import { BudgetSummary, fetchBudgetSummary, fetchSummary, listExpenseCategories } from "../../../lib/api";
 import { formatLocalMonth } from "../../../lib/date";
 
 type SummaryResponse = Awaited<ReturnType<typeof fetchSummary>>["data"];
 
 const currentMonth = () => formatLocalMonth();
+const getApiErrorMessage = (error: unknown, fallback: string) =>
+  error && typeof error === "object" && "message" in error && typeof error.message === "string"
+    ? error.message
+    : fallback;
 
 export default function ReportsPage() {
   const { addToast } = useToast();
 
   const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState<SummaryResponse>(null);
+  const [budgetLoading, setBudgetLoading] = useState(true);
+  const [summary, setSummary] = useState<SummaryResponse | null>(null);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary | null>(null);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [filters, setFilters] = useState<{ month: string; category_id: string }>({
     month: currentMonth(),
@@ -51,7 +57,7 @@ export default function ReportsPage() {
   const loadCategories = useCallback(async () => {
     const { data, error } = await listExpenseCategories();
     if (error) {
-      addToast({ variant: "destructive", title: "カテゴリ取得失敗", description: error.message });
+      addToast({ variant: "destructive", title: "カテゴリ取得失敗", description: getApiErrorMessage(error, "カテゴリを取得できませんでした") });
       return;
     }
     const sorted = (data ?? []).slice().sort((a, b) => {
@@ -66,13 +72,25 @@ export default function ReportsPage() {
     const categoryIdNum = appliedFilters.category_id ? Number(appliedFilters.category_id) : undefined;
     const { data, error } = await fetchSummary(appliedFilters.month, categoryIdNum);
     if (error) {
-      addToast({ variant: "destructive", title: "取得に失敗しました", description: error.message ?? "レポートを取得できませんでした" });
+      addToast({ variant: "destructive", title: "取得に失敗しました", description: getApiErrorMessage(error, "レポートを取得できませんでした") });
       setSummary(null);
     } else {
       setSummary(data ?? null);
     }
     setLoading(false);
   }, [addToast, appliedFilters.category_id, appliedFilters.month]);
+
+  const loadBudgetSummary = useCallback(async () => {
+    setBudgetLoading(true);
+    const { data, error } = await fetchBudgetSummary(appliedFilters.month);
+    if (error) {
+      addToast({ variant: "destructive", title: "予算比較の取得に失敗しました", description: getApiErrorMessage(error, "予算比較を取得できませんでした") });
+      setBudgetSummary(null);
+    } else {
+      setBudgetSummary(data ?? null);
+    }
+    setBudgetLoading(false);
+  }, [addToast, appliedFilters.month]);
 
   useEffect(() => {
     void (async () => {
@@ -86,6 +104,12 @@ export default function ReportsPage() {
     })();
   }, [loadSummary]);
 
+  useEffect(() => {
+    void (async () => {
+      await loadBudgetSummary();
+    })();
+  }, [loadBudgetSummary]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAppliedFilters({ ...filters });
@@ -93,6 +117,22 @@ export default function ReportsPage() {
 
   const totalAmount = summary?.total_amount ?? 0;
   const totalCount = summary?.count ?? 0;
+  const overBudgetCount = budgetSummary?.over_budget_count ?? 0;
+  const warningCount = budgetSummary?.warning_count ?? 0;
+
+  const alertBadgeClass = (level: "normal" | "warning" | "danger") =>
+    ({
+      normal: "bg-emerald-50 text-emerald-700",
+      warning: "bg-amber-100 text-amber-800",
+      danger: "bg-red-100 text-red-700",
+    })[level];
+
+  const alertLabel = (level: "normal" | "warning" | "danger") =>
+    ({
+      normal: "通常",
+      warning: "80%到達",
+      danger: "超過",
+    })[level];
 
   return (
     <div className="space-y-8">
@@ -142,8 +182,8 @@ export default function ReportsPage() {
         </div>
       </form>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="col-span-2">
+      <div className="grid gap-4 lg:grid-cols-4">
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>合計</CardTitle>
             <CardDescription>{appliedFilters.month} の支出合計</CardDescription>
@@ -161,6 +201,28 @@ export default function ReportsPage() {
               </div>
             ) : (
               <p className="text-sm text-slate-500">データがありません</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>超過カテゴリ</CardTitle>
+            <CardDescription>予算を超えたカテゴリ数</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {budgetLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <p className={`text-3xl font-semibold ${overBudgetCount > 0 ? "text-red-700" : "text-slate-900"}`}>
+                  {overBudgetCount}
+                </p>
+                <p className="text-sm text-slate-600">80%到達: {warningCount} 件</p>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -228,6 +290,61 @@ export default function ReportsPage() {
             </Table>
           ) : (
             <p className="text-sm text-slate-500">データがありません</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>予算対実績</CardTitle>
+          <CardDescription>予算未設定カテゴリは予算金額を未設定として表示します。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {budgetLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
+            </div>
+          ) : budgetSummary && budgetSummary.by_category.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>カテゴリ</TableHead>
+                  <TableHead className="text-right">予算</TableHead>
+                  <TableHead className="text-right">実績</TableHead>
+                  <TableHead className="text-right">残額</TableHead>
+                  <TableHead className="text-right">消化率</TableHead>
+                  <TableHead className="text-right">状態</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {budgetSummary.by_category.map((row) => (
+                  <TableRow key={row.category_id}>
+                    <TableCell>
+                      <Badge className="bg-slate-100 text-slate-700">{row.category_name}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-slate-700">
+                      {row.budget_amount === null ? "未設定" : `¥${row.budget_amount.toLocaleString()}`}
+                    </TableCell>
+                    <TableCell className="text-right text-sm font-semibold text-slate-900">
+                      ¥{row.spent_amount.toLocaleString()}
+                    </TableCell>
+                    <TableCell className={`text-right text-sm font-semibold ${row.remaining_amount !== null && row.remaining_amount < 0 ? "text-red-700" : "text-slate-700"}`}>
+                      {row.remaining_amount === null ? "-" : `¥${row.remaining_amount.toLocaleString()}`}
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-slate-700">
+                      {row.usage_rate === null ? "-" : `${row.usage_rate.toFixed(1)}%`}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Badge className={alertBadgeClass(row.alert_level)}>{alertLabel(row.alert_level)}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-slate-500">予算または支出のあるカテゴリがありません。</p>
           )}
         </CardContent>
       </Card>

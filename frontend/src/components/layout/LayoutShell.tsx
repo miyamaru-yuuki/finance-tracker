@@ -17,6 +17,7 @@ const navItems: NavItem[] = [
   { label: "ダッシュボード", href: "/" },
   { label: "支出", href: "/expenses" },
   { label: "カテゴリ", href: "/categories" },
+  { label: "予算", href: "/budgets" },
   { label: "レポート", href: "/reports" },
   { label: "設定", comingSoon: true },
 ];

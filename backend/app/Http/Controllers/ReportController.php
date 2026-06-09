@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ReportBudgetSummaryRequest;
 use App\Http\Requests\ReportSummaryRequest;
+use App\Models\Budget;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use Carbon\CarbonImmutable;
@@ -114,5 +116,106 @@ class ReportController extends Controller
                 'daily' => $daily,
             ],
         ]);
+    }
+
+    public function budgetSummary(ReportBudgetSummaryRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $month = $request->input('month');
+        $monthDate = "{$month}-01";
+
+        $start = CarbonImmutable::createFromFormat('Y-m-d', $monthDate, config('app.timezone'))->startOfMonth();
+        $end = $start->endOfMonth();
+
+        $visibleCategories = ExpenseCategory::query()
+            ->visibleTo($user)
+            ->get()
+            ->keyBy('id');
+
+        $spentByCategory = Expense::query()
+            ->where('expenses.user_id', $user->id)
+            ->whereBetween('expenses.spent_on', [$start->toDateString(), $end->toDateString()])
+            ->selectRaw('expense_category_id, COALESCE(SUM(amount), 0) as spent_amount')
+            ->groupBy('expense_category_id')
+            ->pluck('spent_amount', 'expense_category_id');
+
+        $budgetsByCategory = Budget::query()
+            ->where('month', $monthDate)
+            ->whereIn('expense_category_id', $visibleCategories->keys())
+            ->get()
+            ->keyBy('expense_category_id');
+
+        $categoryIds = $spentByCategory
+            ->keys()
+            ->merge($budgetsByCategory->keys())
+            ->unique()
+            ->filter(fn ($categoryId) => $visibleCategories->has($categoryId))
+            ->values();
+
+        $rows = $categoryIds
+            ->map(function ($categoryId) use ($visibleCategories, $spentByCategory, $budgetsByCategory): array {
+                $category = $visibleCategories->get($categoryId);
+                $budget = $budgetsByCategory->get($categoryId);
+                $budgetAmount = $budget ? (int) $budget->amount : null;
+                $spentAmount = (int) ($spentByCategory->get($categoryId) ?? 0);
+                $usageRate = $budgetAmount !== null && $budgetAmount > 0
+                    ? round(($spentAmount / $budgetAmount) * 100, 1)
+                    : null;
+
+                return [
+                    'category_id' => (int) $categoryId,
+                    'category_name' => $category->name,
+                    'budget_amount' => $budgetAmount,
+                    'spent_amount' => $spentAmount,
+                    'remaining_amount' => $budgetAmount !== null ? $budgetAmount - $spentAmount : null,
+                    'usage_rate' => $usageRate,
+                    'alert_level' => $this->budgetAlertLevel($usageRate),
+                ];
+            })
+            ->sort(function (array $a, array $b): int {
+                $priorityCompare = $this->budgetAlertPriority($b['alert_level']) <=> $this->budgetAlertPriority($a['alert_level']);
+                if ($priorityCompare !== 0) {
+                    return $priorityCompare;
+                }
+
+                $usageCompare = ($b['usage_rate'] ?? -1) <=> ($a['usage_rate'] ?? -1);
+                if ($usageCompare !== 0) {
+                    return $usageCompare;
+                }
+
+                return $a['category_name'] <=> $b['category_name'];
+            })
+            ->values();
+
+        return response()->json([
+            'data' => [
+                'month' => $month,
+                'over_budget_count' => $rows->where('alert_level', 'danger')->count(),
+                'warning_count' => $rows->where('alert_level', 'warning')->count(),
+                'by_category' => $rows,
+            ],
+        ]);
+    }
+
+    private function budgetAlertLevel(?float $usageRate): string
+    {
+        if ($usageRate === null || $usageRate < 80) {
+            return 'normal';
+        }
+
+        if ($usageRate < 100) {
+            return 'warning';
+        }
+
+        return 'danger';
+    }
+
+    private function budgetAlertPriority(string $alertLevel): int
+    {
+        return match ($alertLevel) {
+            'danger' => 3,
+            'warning' => 2,
+            default => 1,
+        };
     }
 }

@@ -33,6 +33,10 @@ import { useAuth } from "../../../components/auth/AuthProvider";
 type Errors = ValidationError["errors"] | undefined;
 
 const slugRegex = /^[a-z0-9_]+$/;
+const getApiErrorMessage = (error: unknown, fallback: string) =>
+  error && typeof error === "object" && "message" in error && typeof error.message === "string"
+    ? error.message
+    : fallback;
 
 export default function CategoriesPage() {
   const { addToast } = useToast();
@@ -69,7 +73,7 @@ export default function CategoriesPage() {
     setLoading(true);
     try {
       const { data, error } = await listExpenseCategories();
-      if (error) throw new Error(error.message ?? "カテゴリの取得に失敗しました");
+      if (error) throw new Error(getApiErrorMessage(error, "カテゴリの取得に失敗しました"));
       const sorted = (data ?? []).slice().sort((a, b) => {
         if (a.sort_order === b.sort_order) return a.name.localeCompare(b.name, "ja");
         return a.sort_order - b.sort_order;
@@ -133,7 +137,7 @@ export default function CategoriesPage() {
           setCreateErrors(error.errors);
           throw new Error("バリデーションエラー");
         }
-        throw new Error(error.message ?? "作成に失敗しました");
+        throw new Error(getApiErrorMessage(error, "作成に失敗しました"));
       }
       if (data) {
         setCategories((prev) => {
@@ -177,7 +181,7 @@ export default function CategoriesPage() {
           setFixedErrors(error.errors);
           throw new Error("バリデーションエラー");
         }
-        throw new Error(error.message ?? "作成に失敗しました");
+        throw new Error(getApiErrorMessage(error, "作成に失敗しました"));
       }
       if (data) {
         setCategories((prev) => {
@@ -234,7 +238,7 @@ export default function CategoriesPage() {
           setEditErrors(error.errors);
           throw new Error("バリデーションエラー");
         }
-        throw new Error(error.message ?? "更新に失敗しました");
+        throw new Error(getApiErrorMessage(error, "更新に失敗しました"));
       }
       if (data) {
         setCategories((prev) =>
@@ -261,7 +265,7 @@ export default function CategoriesPage() {
     if (!window.confirm(`「${category.name}」を削除しますか？`)) return;
     const { error } = await deleteExpenseCategory(category.id);
     if (error) {
-      addToast({ variant: "destructive", title: "削除エラー", description: error.message ?? "削除に失敗しました" });
+      addToast({ variant: "destructive", title: "削除エラー", description: getApiErrorMessage(error, "削除に失敗しました") });
       return;
     }
     setCategories((prev) => prev.filter((item) => item.id !== category.id));

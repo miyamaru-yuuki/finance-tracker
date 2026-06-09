@@ -630,7 +630,7 @@ export default function ExpensesPage() {
                         expenses.map((expense) => (
                           <TableRow key={expense.id}>
                             <TableCell className='font-medium text-slate-700'>{expense.spent_at}</TableCell>
-                            <TableCell>{expense.category?.name ?? expense.category_name ?? "未分類"}</TableCell>
+                            <TableCell>{expense.category?.name ?? "未分類"}</TableCell>
                             <TableCell className='text-right font-semibold text-slate-900'>
                               ¥{expense.amount.toLocaleString()}
                             </TableCell>
@@ -712,7 +712,7 @@ export default function ExpensesPage() {
                                 <span className='text-sm text-slate-500'>{expense.spent_at}</span>
                               </div>
                               <p className='text-lg font-semibold text-slate-900'>
-                                ¥{expense.amount.toLocaleString()} / {expense.category?.name ?? expense.category_name ?? "未分類"}
+                                ¥{expense.amount.toLocaleString()} / {expense.category?.name ?? "未分類"}
                               </p>
                               <p className='text-sm text-slate-600'>{expense.memo || "メモなし"}</p>
                             </div>

@@ -35,9 +35,44 @@ const apiBase = resolveApiBase();
 
 type ApiError =
   | { status: 404; message: string }
-  | { status: 422; errors: ValidationError["errors"] }
+  | { status: 422; message: string; errors: ValidationError["errors"] }
   | { status: 401; message: string }
   | { status: number; message: string };
+
+export type Budget = {
+  id: number;
+  month: string;
+  expense_category_id: number;
+  category?: ExpenseCategory;
+  amount: number;
+  alert_threshold: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type BudgetPayload = {
+  month: string;
+  expense_category_id: number;
+  amount: number;
+  alert_threshold?: number;
+};
+
+export type BudgetSummaryRow = {
+  category_id: number;
+  category_name: string;
+  budget_amount: number | null;
+  spent_amount: number;
+  remaining_amount: number | null;
+  usage_rate: number | null;
+  alert_level: "normal" | "warning" | "danger";
+};
+
+export type BudgetSummary = {
+  month: string;
+  over_budget_count: number;
+  warning_count: number;
+  by_category: BudgetSummaryRow[];
+};
 
 function getXsrfToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -100,7 +135,7 @@ async function apiFetch<T>(
   }
 
   if (res.status === 422) {
-    return { error: { status: 422, errors: json.errors ?? {} } };
+    return { error: { status: 422, message: json.message ?? "Validation error", errors: json.errors ?? {} } };
   }
 
   if (res.status === 404) {
@@ -232,6 +267,31 @@ export async function deleteExpense(id: number) {
   return apiFetch<undefined>(`/api/expenses/${id}`, { method: "DELETE" });
 }
 
+export async function listBudgets(month?: string) {
+  const search = new URLSearchParams();
+  if (month) search.set("month", month);
+  const qs = search.toString();
+  return apiFetch<Budget[]>(qs ? `/api/budgets?${qs}` : "/api/budgets");
+}
+
+export async function createBudget(payload: BudgetPayload) {
+  return apiFetch<Budget>("/api/budgets", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateBudget(id: number, payload: Partial<BudgetPayload>) {
+  return apiFetch<Budget>(`/api/budgets/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteBudget(id: number) {
+  return apiFetch<undefined>(`/api/budgets/${id}`, { method: "DELETE" });
+}
+
 export async function fetchSummary(month: string, categoryId?: number) {
   const search = new URLSearchParams({ month });
   if (categoryId) search.set("category_id", String(categoryId));
@@ -242,6 +302,10 @@ export async function fetchSummary(month: string, categoryId?: number) {
     by_category: Array<{ category_id: number; category_name: string; amount: number; count: number }>;
     daily: Array<{ date: string; amount: number; count: number }>;
   }>(`/api/reports/summary?${search.toString()}`);
+}
+
+export async function fetchBudgetSummary(month: string) {
+  return apiFetch<BudgetSummary>(`/api/reports/budget-summary?${new URLSearchParams({ month }).toString()}`);
 }
 
 export async function listExpenseCategories() {

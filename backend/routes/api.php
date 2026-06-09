@@ -1,9 +1,10 @@
 <?php
 
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ExpenseCategoryAdminController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,5 +24,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('expenses/{id}/reject', [ExpenseController::class, 'reject']);
     Route::apiResource('expenses', ExpenseController::class);
 
+    Route::apiResource('budgets', BudgetController::class);
+
     Route::get('reports/summary', [ReportController::class, 'summary']);
+    Route::get('reports/budget-summary', [ReportController::class, 'budgetSummary']);
 });
