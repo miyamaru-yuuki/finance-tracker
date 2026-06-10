@@ -32,6 +32,7 @@ function resolveApiBase(): string {
 }
 
 const apiBase = resolveApiBase();
+const sessionExpiredEvent = "finance-tracker:session-expired";
 
 type ApiError =
   | { status: 404; message: string }
@@ -79,6 +80,11 @@ function getXsrfToken(): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+function notifySessionExpired() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(sessionExpiredEvent));
 }
 
 async function apiFetch<T>(
@@ -143,6 +149,7 @@ async function apiFetch<T>(
     return { error: { status: 404, message: json.message ?? "Not found" } };
   }
   if (res.status === 401) {
+    notifySessionExpired();
     return { error: { status: 401, message: json.message ?? "Unauthorized" } };
   }
 

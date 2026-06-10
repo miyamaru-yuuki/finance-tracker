@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 
 export type AuthUser = {
   id: number;
@@ -18,6 +19,24 @@ export function AuthProvider({
   children: React.ReactNode;
   user: AuthUser;
 }) {
+  const router = useRouter();
+  const redirecting = useRef(false);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      if (redirecting.current) return;
+      redirecting.current = true;
+      router.replace("/login");
+      router.refresh();
+    };
+
+    window.addEventListener("finance-tracker:session-expired", handleSessionExpired);
+
+    return () => {
+      window.removeEventListener("finance-tracker:session-expired", handleSessionExpired);
+    };
+  }, [router]);
+
   return <AuthContext.Provider value={user}>{children}</AuthContext.Provider>;
 }
 
