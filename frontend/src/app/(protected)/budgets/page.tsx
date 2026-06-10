@@ -62,11 +62,13 @@ export default function BudgetsPage() {
   const [createForm, setCreateForm] = useState({
     expense_category_id: "",
     amount: "",
+    alert_threshold: "80",
   });
   const [editForm, setEditForm] = useState({
     month: currentMonth(),
     expense_category_id: "",
     amount: "",
+    alert_threshold: "80",
   });
 
   const activeCategories = useMemo(
@@ -128,14 +130,23 @@ export default function BudgetsPage() {
     if (!month) errors.month = ["月を選択してください"];
     if (!selectedCreateCategoryId) errors.expense_category_id = ["カテゴリを選択してください"];
     if (!createForm.amount) errors.amount = ["金額を入力してください"];
+    if (!createForm.alert_threshold) errors.alert_threshold = ["通知しきい値を入力してください"];
 
     const amount = Number(createForm.amount);
+    const alertThreshold = Number(createForm.alert_threshold);
     if (createForm.amount && (!Number.isFinite(amount) || Number.isNaN(amount))) {
       errors.amount = ["数値を入力してください"];
     } else if (createForm.amount && !Number.isInteger(amount)) {
       errors.amount = ["整数で入力してください"];
     } else if (createForm.amount && amount < 1) {
       errors.amount = ["1以上の金額を入力してください"];
+    }
+    if (createForm.alert_threshold && (!Number.isFinite(alertThreshold) || Number.isNaN(alertThreshold))) {
+      errors.alert_threshold = ["数値を入力してください"];
+    } else if (createForm.alert_threshold && !Number.isInteger(alertThreshold)) {
+      errors.alert_threshold = ["整数で入力してください"];
+    } else if (createForm.alert_threshold && (alertThreshold < 1 || alertThreshold > 100)) {
+      errors.alert_threshold = ["1から100の範囲で入力してください"];
     }
 
     return errors;
@@ -146,14 +157,23 @@ export default function BudgetsPage() {
     if (!editForm.month) errors.month = ["月を選択してください"];
     if (!editForm.expense_category_id) errors.expense_category_id = ["カテゴリを選択してください"];
     if (!editForm.amount) errors.amount = ["金額を入力してください"];
+    if (!editForm.alert_threshold) errors.alert_threshold = ["通知しきい値を入力してください"];
 
     const amount = Number(editForm.amount);
+    const alertThreshold = Number(editForm.alert_threshold);
     if (editForm.amount && (!Number.isFinite(amount) || Number.isNaN(amount))) {
       errors.amount = ["数値を入力してください"];
     } else if (editForm.amount && !Number.isInteger(amount)) {
       errors.amount = ["整数で入力してください"];
     } else if (editForm.amount && amount < 1) {
       errors.amount = ["1以上の金額を入力してください"];
+    }
+    if (editForm.alert_threshold && (!Number.isFinite(alertThreshold) || Number.isNaN(alertThreshold))) {
+      errors.alert_threshold = ["数値を入力してください"];
+    } else if (editForm.alert_threshold && !Number.isInteger(alertThreshold)) {
+      errors.alert_threshold = ["整数で入力してください"];
+    } else if (editForm.alert_threshold && (alertThreshold < 1 || alertThreshold > 100)) {
+      errors.alert_threshold = ["1から100の範囲で入力してください"];
     }
 
     return errors;
@@ -173,6 +193,7 @@ export default function BudgetsPage() {
       month,
       expense_category_id: Number(selectedCreateCategoryId),
       amount: Number(createForm.amount),
+      alert_threshold: Number(createForm.alert_threshold),
     });
     setSaving(false);
 
@@ -189,6 +210,7 @@ export default function BudgetsPage() {
     setCreateForm({
       expense_category_id: activeCategories[0]?.id ? String(activeCategories[0].id) : "",
       amount: "",
+      alert_threshold: "80",
     });
     setCreateErrors({});
     await loadBudgets();
@@ -201,6 +223,7 @@ export default function BudgetsPage() {
       month: budget.month,
       expense_category_id: String(budget.expense_category_id),
       amount: String(budget.amount),
+      alert_threshold: String(budget.alert_threshold),
     });
     setEditErrors({});
     setEditOpen(true);
@@ -222,6 +245,7 @@ export default function BudgetsPage() {
       month: editForm.month,
       expense_category_id: Number(editForm.expense_category_id),
       amount: Number(editForm.amount),
+      alert_threshold: Number(editForm.alert_threshold),
     });
     setUpdating(false);
 
@@ -275,7 +299,7 @@ export default function BudgetsPage() {
           <CardDescription>同じ月・同じカテゴリには1件だけ登録できます。</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreateSubmit} className="grid gap-4 md:grid-cols-4">
+          <form onSubmit={handleCreateSubmit} className="grid gap-4 md:grid-cols-5">
             <Label className="space-y-2">
               <span>月</span>
               <Input
@@ -315,6 +339,20 @@ export default function BudgetsPage() {
                 placeholder="50000"
               />
               {renderFieldError(createErrors, "amount")}
+            </Label>
+
+            <Label className="space-y-2">
+              <span>通知しきい値 (%)</span>
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={createForm.alert_threshold}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, alert_threshold: e.target.value }))}
+                placeholder="80"
+              />
+              {renderFieldError(createErrors, "alert_threshold")}
             </Label>
 
             <div className="flex items-end">
@@ -428,6 +466,18 @@ export default function BudgetsPage() {
                 onChange={(e) => setEditForm((prev) => ({ ...prev, amount: e.target.value }))}
               />
               {renderFieldError(editErrors, "amount")}
+            </Label>
+            <Label className="space-y-2">
+              <span>通知しきい値 (%)</span>
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={editForm.alert_threshold}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, alert_threshold: e.target.value }))}
+              />
+              {renderFieldError(editErrors, "alert_threshold")}
             </Label>
           </div>
           <DialogFooter>

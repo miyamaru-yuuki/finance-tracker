@@ -7,6 +7,7 @@ use App\Http\Requests\ReportSummaryRequest;
 use App\Models\Budget;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Services\BudgetAlertService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -118,7 +119,7 @@ class ReportController extends Controller
         ]);
     }
 
-    public function budgetSummary(ReportBudgetSummaryRequest $request): JsonResponse
+    public function budgetSummary(ReportBudgetSummaryRequest $request, BudgetAlertService $budgetAlertService): JsonResponse
     {
         $user = $request->user();
         $month = $request->input('month');
@@ -153,10 +154,11 @@ class ReportController extends Controller
             ->values();
 
         $rows = $categoryIds
-            ->map(function ($categoryId) use ($visibleCategories, $spentByCategory, $budgetsByCategory): array {
+            ->map(function ($categoryId) use ($visibleCategories, $spentByCategory, $budgetsByCategory, $budgetAlertService): array {
                 $category = $visibleCategories->get($categoryId);
                 $budget = $budgetsByCategory->get($categoryId);
                 $budgetAmount = $budget ? (int) $budget->amount : null;
+                $alertThreshold = $budget ? (int) $budget->alert_threshold : null;
                 $spentAmount = (int) ($spentByCategory->get($categoryId) ?? 0);
                 $usageRate = $budgetAmount !== null && $budgetAmount > 0
                     ? round(($spentAmount / $budgetAmount) * 100, 1)
@@ -166,10 +168,11 @@ class ReportController extends Controller
                     'category_id' => (int) $categoryId,
                     'category_name' => $category->name,
                     'budget_amount' => $budgetAmount,
+                    'alert_threshold' => $alertThreshold,
                     'spent_amount' => $spentAmount,
                     'remaining_amount' => $budgetAmount !== null ? $budgetAmount - $spentAmount : null,
                     'usage_rate' => $usageRate,
-                    'alert_level' => $this->budgetAlertLevel($usageRate),
+                    'alert_level' => $budgetAlertService->alertLevel($usageRate, $alertThreshold ?? 80),
                 ];
             })
             ->sort(function (array $a, array $b): int {
@@ -195,19 +198,6 @@ class ReportController extends Controller
                 'by_category' => $rows,
             ],
         ]);
-    }
-
-    private function budgetAlertLevel(?float $usageRate): string
-    {
-        if ($usageRate === null || $usageRate < 80) {
-            return 'normal';
-        }
-
-        if ($usageRate < 100) {
-            return 'warning';
-        }
-
-        return 'danger';
     }
 
     private function budgetAlertPriority(string $alertLevel): int

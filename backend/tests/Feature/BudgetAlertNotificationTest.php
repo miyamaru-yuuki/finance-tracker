@@ -67,7 +67,63 @@ class BudgetAlertNotificationTest extends TestCase
         $this->assertSame($this->user->id, $message->payload['user_id']);
         $this->assertSame($this->category->id, $message->payload['expense_category_id']);
         $this->assertSame('warning', $message->payload['alert_level']);
+        $this->assertSame(80, $message->payload['alert_threshold']);
         $this->assertEquals(85.0, $message->payload['usage_rate']);
+    }
+
+    public function test_check_alerts_uses_custom_alert_threshold_for_warning_and_danger_notifications(): void
+    {
+        Budget::factory()->for($this->category, 'expenseCategory')->create([
+            'month' => '2026-06-01',
+            'amount' => 1000,
+            'alert_threshold' => 70,
+        ]);
+        Expense::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-06-03'),
+            'amount' => 700,
+        ]);
+
+        $warning = app(BudgetAlertService::class)->enqueueAlertsForMonth('2026-06');
+
+        $this->assertSame(1, $warning['enqueued']);
+        $warningMessage = OutboxMessage::query()
+            ->where('event_type', BudgetAlertService::EVENT_TYPE)
+            ->where('payload->alert_level', 'warning')
+            ->firstOrFail();
+        $this->assertSame(70, $warningMessage->payload['alert_threshold']);
+        $this->assertEquals(70.0, $warningMessage->payload['usage_rate']);
+
+        Expense::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-06-04'),
+            'amount' => 300,
+        ]);
+
+        $danger = app(BudgetAlertService::class)->enqueueAlertsForMonth('2026-06');
+
+        $this->assertSame(1, $danger['enqueued']);
+        $dangerMessage = OutboxMessage::query()
+            ->where('event_type', BudgetAlertService::EVENT_TYPE)
+            ->where('payload->alert_level', 'danger')
+            ->firstOrFail();
+        $this->assertSame(70, $dangerMessage->payload['alert_threshold']);
+        $this->assertEquals(100.0, $dangerMessage->payload['usage_rate']);
+    }
+
+    public function test_check_alerts_uses_default_80_alert_threshold_when_omitted(): void
+    {
+        Budget::factory()->for($this->category, 'expenseCategory')->create([
+            'month' => '2026-06-01',
+            'amount' => 1000,
+        ]);
+        Expense::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-06-03'),
+            'amount' => 750,
+        ]);
+
+        $result = app(BudgetAlertService::class)->enqueueAlertsForMonth('2026-06');
+
+        $this->assertSame(0, $result['enqueued']);
+        $this->assertSame(0, OutboxMessage::query()->where('event_type', BudgetAlertService::EVENT_TYPE)->count());
     }
 
     public function test_check_alerts_enqueues_danger_after_warning_when_usage_crosses_100_percent(): void

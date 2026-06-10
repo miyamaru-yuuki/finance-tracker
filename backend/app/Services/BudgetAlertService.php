@@ -68,7 +68,7 @@ class BudgetAlertService
                 $spentAmount = (int) $row->spent_amount;
                 $budgetAmount = (int) $budget->amount;
                 $usageRate = $budgetAmount > 0 ? round(($spentAmount / $budgetAmount) * 100, 1) : null;
-                $alertLevel = $this->alertLevel($usageRate);
+                $alertLevel = $this->alertLevel($usageRate, (int) $budget->alert_threshold);
 
                 if ($alertLevel === 'normal') {
                     continue;
@@ -108,9 +108,9 @@ class BudgetAlertService
         return ['month' => $month, 'checked' => $checked, 'enqueued' => $enqueued, 'skipped' => $skipped];
     }
 
-    public function alertLevel(?float $usageRate): string
+    public function alertLevel(?float $usageRate, int $alertThreshold = 80): string
     {
-        if ($usageRate === null || $usageRate < 80) {
+        if ($usageRate === null || $usageRate < $alertThreshold) {
             return 'normal';
         }
 

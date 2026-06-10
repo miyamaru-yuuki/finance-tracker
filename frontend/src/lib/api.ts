@@ -61,6 +61,7 @@ export type BudgetSummaryRow = {
   category_id: number;
   category_name: string;
   budget_amount: number | null;
+  alert_threshold: number | null;
   spent_amount: number;
   remaining_amount: number | null;
   usage_rate: number | null;

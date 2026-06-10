@@ -130,7 +130,7 @@ export default function ReportsPage() {
   const alertLabel = (level: "normal" | "warning" | "danger") =>
     ({
       normal: "通常",
-      warning: "80%到達",
+      warning: "しきい値到達",
       danger: "超過",
     })[level];
 
@@ -221,7 +221,7 @@ export default function ReportsPage() {
                 <p className={`text-3xl font-semibold ${overBudgetCount > 0 ? "text-red-700" : "text-slate-900"}`}>
                   {overBudgetCount}
                 </p>
-                <p className="text-sm text-slate-600">80%到達: {warningCount} 件</p>
+                <p className="text-sm text-slate-600">しきい値到達: {warningCount} 件</p>
               </div>
             )}
           </CardContent>
@@ -315,6 +315,7 @@ export default function ReportsPage() {
                   <TableHead className="text-right">実績</TableHead>
                   <TableHead className="text-right">残額</TableHead>
                   <TableHead className="text-right">消化率</TableHead>
+                  <TableHead className="text-right">しきい値</TableHead>
                   <TableHead className="text-right">状態</TableHead>
                 </TableRow>
               </TableHeader>
@@ -335,6 +336,9 @@ export default function ReportsPage() {
                     </TableCell>
                     <TableCell className="text-right text-sm text-slate-700">
                       {row.usage_rate === null ? "-" : `${row.usage_rate.toFixed(1)}%`}
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-slate-700">
+                      {row.alert_threshold === null ? "-" : `${row.alert_threshold}%`}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge className={alertBadgeClass(row.alert_level)}>{alertLabel(row.alert_level)}</Badge>
