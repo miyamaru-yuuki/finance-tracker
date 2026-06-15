@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ExpenseCategoryAdminController;
 use App\Http\Controllers\ExpenseCategoryController;
@@ -17,6 +18,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->only(['index', 'show', 'store', 'update', 'destroy']);
 
     Route::post('admin/expense-categories/fixed', [ExpenseCategoryAdminController::class, 'storeFixed']);
+    Route::get('admin/audit-logs', [AuditLogController::class, 'index']);
 
     Route::get('expenses/approval-queue', [ExpenseController::class, 'approvalQueue']);
     Route::post('expenses/{id}/submit', [ExpenseController::class, 'submit']);

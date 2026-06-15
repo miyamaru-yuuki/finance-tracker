@@ -10,8 +10,8 @@ use App\Http\Resources\ExpenseResource;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\OutboxMessage;
+use App\Services\AuditLogService;
 use App\Services\ExpenseService;
-use App\Support\RequestContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
@@ -152,7 +152,7 @@ class ExpenseController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function store(StoreExpenseRequest $request)
+    public function store(StoreExpenseRequest $request, AuditLogService $auditLogService)
     {
         $data = $request->validated();
         $userId = $request->user()->id;
@@ -219,6 +219,16 @@ class ExpenseController extends Controller
             }
 
             $created = false;
+        }
+
+        if ($created) {
+            $auditLogService->record(
+                action: 'expense.created',
+                actor: $request->user(),
+                request: $request,
+                target: $expense,
+                after: $expense->getAttributes(),
+            );
         }
 
         return (new ExpenseResource($expense->load('expenseCategory')))
@@ -315,7 +325,7 @@ class ExpenseController extends Controller
             expense: $expense,
             data: $request->validated(),
             actor: $request->user(),
-            context: RequestContext::fromRequest($request),
+            request: $request,
         );
 
         if ($result['conflict']) {
@@ -337,6 +347,7 @@ class ExpenseController extends Controller
             expense: $expense,
             expectedVersion: (int) $request->validated('lock_version'),
             actor: $request->user(),
+            request: $request,
         );
 
         if ($result['conflict']) {
@@ -360,6 +371,7 @@ class ExpenseController extends Controller
             expense: $expense,
             expectedVersion: (int) $request->validated('lock_version'),
             actor: $request->user(),
+            request: $request,
         );
 
         if ($result['conflict']) {
@@ -383,6 +395,7 @@ class ExpenseController extends Controller
             expense: $expense,
             expectedVersion: (int) $request->validated('lock_version'),
             actor: $request->user(),
+            request: $request,
             reason: $request->validated('rejection_reason'),
         );
 
@@ -418,7 +431,7 @@ class ExpenseController extends Controller
         $expenseService->deleteExpense(
             expense: $expense,
             actor: $request->user(),
-            context: RequestContext::fromRequest($request),
+            request: $request,
         );
 
         return response()->noContent();

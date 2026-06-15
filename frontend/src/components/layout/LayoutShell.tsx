@@ -11,6 +11,7 @@ type NavItem = {
   label: string;
   href?: string;
   comingSoon?: boolean;
+  adminOnly?: boolean;
 };
 
 const navItems: NavItem[] = [
@@ -19,6 +20,7 @@ const navItems: NavItem[] = [
   { label: "カテゴリ", href: "/categories" },
   { label: "予算", href: "/budgets" },
   { label: "レポート", href: "/reports" },
+  { label: "操作ログ", href: "/audit-logs", adminOnly: true },
   { label: "設定", comingSoon: true },
 ];
 
@@ -36,11 +38,13 @@ export function LayoutShell({
 
   const items = useMemo(
     () =>
-      navItems.map((item) => {
-        const active = item.href ? isActive(pathname, item.href) : false;
-        return { ...item, active };
-      }),
-    [pathname],
+      navItems
+        .filter((item) => !item.adminOnly || user.is_admin)
+        .map((item) => {
+          const active = item.href ? isActive(pathname, item.href) : false;
+          return { ...item, active };
+        }),
+    [pathname, user.is_admin],
   );
 
   const handleLogout = async () => {

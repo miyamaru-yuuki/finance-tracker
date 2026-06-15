@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
@@ -38,6 +39,11 @@ class ExpenseApprovalFlowTest extends TestCase
             'status' => Expense::STATUS_SUBMITTED,
             'lock_version' => 2,
         ]);
+
+        $log = AuditLog::first();
+        $this->assertSame('expense.submitted', $log->action);
+        $this->assertSame(Expense::STATUS_DRAFT, $log->before['status']);
+        $this->assertSame(Expense::STATUS_SUBMITTED, $log->after['status']);
     }
 
     public function test_admin_can_approve_submitted_expense(): void
@@ -68,6 +74,11 @@ class ExpenseApprovalFlowTest extends TestCase
             'decided_by' => $admin->id,
             'lock_version' => 3,
         ]);
+
+        $log = AuditLog::first();
+        $this->assertSame('expense.approved', $log->action);
+        $this->assertSame($admin->id, $log->actor_id);
+        $this->assertSame(Expense::STATUS_APPROVED, $log->after['status']);
     }
 
     public function test_admin_can_reject_submitted_expense_with_reason(): void
@@ -92,6 +103,10 @@ class ExpenseApprovalFlowTest extends TestCase
             ->assertJsonPath('data.status', Expense::STATUS_REJECTED)
             ->assertJsonPath('data.rejection_reason', '領収書が不足しています')
             ->assertJsonPath('data.decided_by', $admin->id);
+
+        $log = AuditLog::first();
+        $this->assertSame('expense.rejected', $log->action);
+        $this->assertSame('領収書が不足しています', $log->after['rejection_reason']);
     }
 
     public function test_non_admin_cannot_approve_submitted_expense(): void

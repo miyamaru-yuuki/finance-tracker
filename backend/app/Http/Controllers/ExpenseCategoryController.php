@@ -6,6 +6,7 @@ use App\Http\Requests\StoreExpenseCategoryRequest;
 use App\Http\Requests\UpdateExpenseCategoryRequest;
 use App\Http\Resources\ExpenseCategoryResource;
 use App\Models\ExpenseCategory;
+use App\Services\AuditLogService;
 use Illuminate\Http\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,7 +111,7 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function store(StoreExpenseCategoryRequest $request)
+    public function store(StoreExpenseCategoryRequest $request, AuditLogService $auditLogService)
     {
         $category = ExpenseCategory::create(array_merge(
             $request->validated(),
@@ -119,6 +120,14 @@ class ExpenseCategoryController extends Controller
                 'is_active' => true,
             ]
         ));
+
+        $auditLogService->record(
+            action: 'category.created',
+            actor: $request->user(),
+            request: $request,
+            target: $category,
+            after: $category->getAttributes(),
+        );
 
         return (new ExpenseCategoryResource($category))
             ->response()
@@ -160,7 +169,7 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function update(UpdateExpenseCategoryRequest $request, int $id)
+    public function update(UpdateExpenseCategoryRequest $request, int $id, AuditLogService $auditLogService)
     {
         $expenseCategory = ExpenseCategory::query()
             ->editableBy($request->user())
@@ -169,7 +178,17 @@ class ExpenseCategoryController extends Controller
 
         $this->authorize('update', $expenseCategory);
 
+        $before = $expenseCategory->getAttributes();
         $expenseCategory->update($request->validated());
+
+        $auditLogService->record(
+            action: 'category.updated',
+            actor: $request->user(),
+            request: $request,
+            target: $expenseCategory,
+            before: $before,
+            after: $expenseCategory->refresh()->getAttributes(),
+        );
 
         return new ExpenseCategoryResource($expenseCategory);
     }
@@ -193,7 +212,7 @@ class ExpenseCategoryController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function destroy(Request $request, int $id): JsonResponse
+    public function destroy(Request $request, int $id, AuditLogService $auditLogService): JsonResponse
     {
         $expenseCategory = ExpenseCategory::query()
             ->editableBy($request->user())
@@ -208,7 +227,16 @@ class ExpenseCategoryController extends Controller
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
+        $before = $expenseCategory->getAttributes();
         $expenseCategory->delete();
+
+        $auditLogService->record(
+            action: 'category.deleted',
+            actor: $request->user(),
+            request: $request,
+            target: $expenseCategory,
+            before: $before,
+        );
 
         return response()->json([], Response::HTTP_NO_CONTENT);
     }

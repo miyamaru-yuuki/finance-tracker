@@ -4,21 +4,26 @@ namespace App\Services;
 
 use App\Events\ExpenseDeleted;
 use App\Events\ExpenseUpdated;
-use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\User;
-use App\Support\RequestContext;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ExpenseService
 {
-    public function submitExpense(Expense $expense, int $expectedVersion, User $actor): array
+    public function __construct(private readonly AuditLogService $auditLogService)
+    {
+    }
+
+    public function submitExpense(Expense $expense, int $expectedVersion, User $actor, Request $request): array
     {
         return $this->transitionExpense(
+            action: 'expense.submitted',
             expense: $expense,
             expectedVersion: $expectedVersion,
             actor: $actor,
+            request: $request,
             fromStatuses: [Expense::STATUS_DRAFT, Expense::STATUS_REJECTED],
             updates: [
                 'status' => Expense::STATUS_SUBMITTED,
@@ -30,12 +35,14 @@ class ExpenseService
         );
     }
 
-    public function approveExpense(Expense $expense, int $expectedVersion, User $actor): array
+    public function approveExpense(Expense $expense, int $expectedVersion, User $actor, Request $request): array
     {
         return $this->transitionExpense(
+            action: 'expense.approved',
             expense: $expense,
             expectedVersion: $expectedVersion,
             actor: $actor,
+            request: $request,
             fromStatuses: [Expense::STATUS_SUBMITTED],
             updates: [
                 'status' => Expense::STATUS_APPROVED,
@@ -46,12 +53,14 @@ class ExpenseService
         );
     }
 
-    public function rejectExpense(Expense $expense, int $expectedVersion, User $actor, ?string $reason): array
+    public function rejectExpense(Expense $expense, int $expectedVersion, User $actor, Request $request, ?string $reason): array
     {
         return $this->transitionExpense(
+            action: 'expense.rejected',
             expense: $expense,
             expectedVersion: $expectedVersion,
             actor: $actor,
+            request: $request,
             fromStatuses: [Expense::STATUS_SUBMITTED],
             updates: [
                 'status' => Expense::STATUS_REJECTED,
@@ -62,7 +71,7 @@ class ExpenseService
         );
     }
 
-    public function updateExpense(Expense $expense, array $data, User $actor, RequestContext $context): array
+    public function updateExpense(Expense $expense, array $data, User $actor, Request $request): array
     {
         $expectedVersion = (int) $data['lock_version'];
         unset($data['lock_version']);
@@ -80,7 +89,7 @@ class ExpenseService
         $updates['lock_version'] = $expectedVersion + 1;
         $before = $this->snapshot($expense);
 
-        return DB::transaction(function () use ($expense, $actor, $context, $updates, $expectedVersion, $before): array {
+        return DB::transaction(function () use ($expense, $actor, $request, $updates, $expectedVersion, $before): array {
             $updated = Expense::query()
                 ->whereKey($expense->id)
                 ->where('user_id', $actor->id)
@@ -106,7 +115,7 @@ class ExpenseService
                 action: 'expense.updated',
                 expense: $expense,
                 actor: $actor,
-                context: $context,
+                request: $request,
                 before: $before,
                 after: $after,
             );
@@ -117,7 +126,7 @@ class ExpenseService
                 before: $before,
                 after: $after,
                 occurredAt: now(),
-                requestId: $context->requestId,
+                requestId: $request->header('X-Request-Id'),
             ));
 
             return [
@@ -128,18 +137,18 @@ class ExpenseService
         });
     }
 
-    public function deleteExpense(Expense $expense, User $actor, RequestContext $context): void
+    public function deleteExpense(Expense $expense, User $actor, Request $request): void
     {
         $before = $this->snapshot($expense);
 
-        DB::transaction(function () use ($expense, $actor, $context, $before): void {
+        DB::transaction(function () use ($expense, $actor, $request, $before): void {
             $expense->delete();
 
             $this->writeAuditLog(
                 action: 'expense.deleted',
                 expense: $expense,
                 actor: $actor,
-                context: $context,
+                request: $request,
                 before: $before,
                 after: null,
             );
@@ -150,7 +159,7 @@ class ExpenseService
                 before: $before,
                 after: null,
                 occurredAt: now(),
-                requestId: $context->requestId,
+                requestId: $request->header('X-Request-Id'),
             ));
         });
     }
@@ -187,40 +196,40 @@ class ExpenseService
 
     private function snapshot(Expense $expense): array
     {
-        return AuditLog::sanitizePayload($expense->getAttributes());
+        return $expense->getAttributes();
     }
 
     private function writeAuditLog(
         string $action,
         Expense $expense,
         User $actor,
-        RequestContext $context,
+        Request $request,
         ?array $before,
         ?array $after,
     ): void {
-        AuditLog::create([
-            'actor_id' => $actor->id,
-            'action' => $action,
-            'target_type' => class_basename($expense),
-            'target_id' => $expense->id,
-            'request_id' => $context->requestId,
-            'ip' => $context->ip,
-            'user_agent' => $context->userAgent,
-            'before' => $before,
-            'after' => $after,
-        ]);
+        $this->auditLogService->record(
+            action: $action,
+            actor: $actor,
+            request: $request,
+            target: $expense,
+            before: $before,
+            after: $after,
+        );
     }
 
     private function transitionExpense(
+        string $action,
         Expense $expense,
         int $expectedVersion,
         User $actor,
+        Request $request,
         array $fromStatuses,
         array $updates,
     ): array {
         $updates['lock_version'] = $expectedVersion + 1;
+        $before = $this->snapshot($expense);
 
-        return DB::transaction(function () use ($expense, $expectedVersion, $fromStatuses, $updates): array {
+        return DB::transaction(function () use ($action, $expense, $actor, $request, $expectedVersion, $fromStatuses, $updates, $before): array {
             $updated = Expense::query()
                 ->whereKey($expense->id)
                 ->where('user_id', $expense->user_id)
@@ -241,6 +250,16 @@ class ExpenseService
             }
 
             $expense->refresh();
+            $after = $this->snapshot($expense);
+
+            $this->writeAuditLog(
+                action: $action,
+                expense: $expense,
+                actor: $actor,
+                request: $request,
+                before: $before,
+                after: $after,
+            );
 
             return [
                 'conflict' => false,

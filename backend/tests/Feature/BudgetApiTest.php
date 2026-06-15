@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Budget;
 use App\Models\ExpenseCategory;
 use App\Models\User;
@@ -93,6 +94,10 @@ class BudgetApiTest extends TestCase
             'amount' => 50000,
             'alert_threshold' => 80,
         ]);
+
+        $log = AuditLog::first();
+        $this->assertSame('budget.created', $log->action);
+        $this->assertSame(50000, $log->after['amount']);
     }
 
     public function test_cannot_create_duplicate_month_and_category_budget(): void
@@ -161,6 +166,11 @@ class BudgetApiTest extends TestCase
             'amount' => 60000,
             'alert_threshold' => 90,
         ]);
+
+        $log = AuditLog::first();
+        $this->assertSame('budget.updated', $log->action);
+        $this->assertSame(50000, $log->before['amount']);
+        $this->assertSame(60000, $log->after['amount']);
     }
 
     public function test_cannot_update_budget_to_duplicate_month_and_category(): void
@@ -197,5 +207,10 @@ class BudgetApiTest extends TestCase
             ->assertNoContent();
 
         $this->assertDatabaseMissing('budgets', ['id' => $budget->id]);
+
+        $log = AuditLog::first();
+        $this->assertSame('budget.deleted', $log->action);
+        $this->assertSame($budget->id, $log->target_id);
+        $this->assertNull($log->after);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreFixedExpenseCategoryRequest;
 use App\Http\Resources\ExpenseCategoryResource;
 use App\Models\ExpenseCategory;
+use App\Services\AuditLogService;
 use Illuminate\Http\Response;
 use OpenApi\Attributes as OA;
 
@@ -38,7 +39,7 @@ class ExpenseCategoryAdminController extends Controller
             new OA\Response(response: 401, description: 'Unauthorized'),
         ]
     )]
-    public function storeFixed(StoreFixedExpenseCategoryRequest $request)
+    public function storeFixed(StoreFixedExpenseCategoryRequest $request, AuditLogService $auditLogService)
     {
         $this->authorize('createFixed', ExpenseCategory::class);
 
@@ -49,6 +50,14 @@ class ExpenseCategoryAdminController extends Controller
                 'is_active' => true,
             ]
         ));
+
+        $auditLogService->record(
+            action: 'category.fixed.created',
+            actor: $request->user(),
+            request: $request,
+            target: $category,
+            after: $category->getAttributes(),
+        );
 
         return (new ExpenseCategoryResource($category))
             ->response()

@@ -76,6 +76,34 @@ export type BudgetSummary = {
   by_category: BudgetSummaryRow[];
 };
 
+export type AuditLog = {
+  id: number;
+  actor: { id: number; name: string; email: string } | null;
+  action: string;
+  target_type: string;
+  target_id: number;
+  request_id: string | null;
+  path: string | null;
+  method: string | null;
+  status_code: number | null;
+  ip: string | null;
+  user_agent: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
+type AuditLogParams = Partial<{
+  page: number;
+  per_page: number;
+  actor_id: number;
+  action: string;
+  target_type: string;
+  from: string;
+  to: string;
+}>;
+
 function getXsrfToken(): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
@@ -346,4 +374,23 @@ export async function updateExpenseCategory(
 
 export async function deleteExpenseCategory(id: number) {
   return apiFetch<undefined>(`/api/expense-categories/${id}`, { method: "DELETE" });
+}
+
+export async function listAuditLogs(params: AuditLogParams = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    search.set(k, String(v));
+  });
+  const qs = search.toString();
+  return apiFetch<{
+    data: AuditLog[];
+    meta: {
+      current_page: number;
+      last_page: number;
+      per_page: number;
+      total: number;
+    };
+    links: Record<string, string | null>;
+  }>(qs ? `/api/admin/audit-logs?${qs}` : "/api/admin/audit-logs");
 }
