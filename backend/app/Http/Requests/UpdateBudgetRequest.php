@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Budget;
+use App\Models\ExpenseCategory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -33,6 +34,12 @@ class UpdateBudgetRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if ($this->has('expense_category_id') && ! $this->categoryIsVisibleToUser()) {
+                $validator->errors()->add('expense_category_id', 'The selected expense category is invalid.');
+
                 return;
             }
 
@@ -71,9 +78,19 @@ class UpdateBudgetRequest extends FormRequest
             : $budget->expense_category_id;
 
         return Budget::query()
+            ->where('user_id', $budget->user_id)
             ->where('month', $month)
             ->where('expense_category_id', $categoryId)
             ->whereKeyNot($budget->id)
+            ->exists();
+    }
+
+    private function categoryIsVisibleToUser(): bool
+    {
+        return ExpenseCategory::query()
+            ->whereKey($this->integer('expense_category_id'))
+            ->visibleTo($this->user())
+            ->where('is_active', true)
             ->exists();
     }
 

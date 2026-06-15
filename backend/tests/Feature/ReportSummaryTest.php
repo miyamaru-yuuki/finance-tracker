@@ -97,11 +97,11 @@ class ReportSummaryTest extends TestCase
 
     public function test_budget_summary_returns_budget_usage_by_category(): void
     {
-        Budget::factory()->for($this->food, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
             'month' => '2026-02-01',
             'amount' => 2000,
         ]);
-        Budget::factory()->for($this->transport, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->transport, 'expenseCategory')->create([
             'month' => '2026-02-01',
             'amount' => 1000,
         ]);
@@ -139,12 +139,12 @@ class ReportSummaryTest extends TestCase
 
     public function test_budget_summary_uses_custom_alert_threshold_for_warning_and_danger(): void
     {
-        Budget::factory()->for($this->food, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
             'month' => '2026-02-01',
             'amount' => 1000,
             'alert_threshold' => 70,
         ]);
-        Budget::factory()->for($this->transport, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->transport, 'expenseCategory')->create([
             'month' => '2026-02-01',
             'amount' => 1000,
             'alert_threshold' => 70,
@@ -173,7 +173,7 @@ class ReportSummaryTest extends TestCase
 
     public function test_budget_summary_uses_default_80_alert_threshold_when_omitted(): void
     {
-        Budget::factory()->for($this->food, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
             'month' => '2026-02-01',
             'amount' => 1000,
         ]);
@@ -208,6 +208,29 @@ class ReportSummaryTest extends TestCase
         $this->assertEquals(1600, $row['spent_amount']);
         $this->assertNull($row['remaining_amount']);
         $this->assertNull($row['usage_rate']);
+        $this->assertEquals('normal', $row['alert_level']);
+    }
+
+    public function test_budget_summary_ignores_other_users_budget_for_same_category(): void
+    {
+        $otherUser = User::factory()->create();
+
+        Budget::factory()->for($otherUser, 'user')->for($this->food, 'expenseCategory')->create([
+            'month' => '2026-02-01',
+            'amount' => 100,
+        ]);
+
+        Expense::factory()->for($this->user, 'user')->for($this->food, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-02-05'),
+            'amount' => 1600,
+        ]);
+
+        $res = $this->getJson('/api/reports/budget-summary?month=2026-02');
+        $res->assertOk();
+
+        $row = collect($res->json('data.by_category'))->firstWhere('category_id', $this->food->id);
+        $this->assertNull($row['budget_amount']);
+        $this->assertEquals(1600, $row['spent_amount']);
         $this->assertEquals('normal', $row['alert_level']);
     }
 }

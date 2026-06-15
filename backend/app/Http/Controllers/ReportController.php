@@ -141,6 +141,7 @@ class ReportController extends Controller
             ->pluck('spent_amount', 'expense_category_id');
 
         $budgetsByCategory = Budget::query()
+            ->where('user_id', $user->id)
             ->where('month', $monthDate)
             ->whereIn('expense_category_id', $visibleCategories->keys())
             ->get()

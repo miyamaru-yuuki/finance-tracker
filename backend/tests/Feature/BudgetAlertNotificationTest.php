@@ -41,7 +41,7 @@ class BudgetAlertNotificationTest extends TestCase
 
     public function test_check_alerts_enqueues_warning_and_danger_notifications_once_per_month_category_user_and_level(): void
     {
-        Budget::factory()->for($this->category, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
             'month' => '2026-06-01',
             'amount' => 1000,
         ]);
@@ -73,7 +73,7 @@ class BudgetAlertNotificationTest extends TestCase
 
     public function test_check_alerts_uses_custom_alert_threshold_for_warning_and_danger_notifications(): void
     {
-        Budget::factory()->for($this->category, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
             'month' => '2026-06-01',
             'amount' => 1000,
             'alert_threshold' => 70,
@@ -111,7 +111,7 @@ class BudgetAlertNotificationTest extends TestCase
 
     public function test_check_alerts_uses_default_80_alert_threshold_when_omitted(): void
     {
-        Budget::factory()->for($this->category, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
             'month' => '2026-06-01',
             'amount' => 1000,
         ]);
@@ -128,7 +128,7 @@ class BudgetAlertNotificationTest extends TestCase
 
     public function test_check_alerts_enqueues_danger_after_warning_when_usage_crosses_100_percent(): void
     {
-        Budget::factory()->for($this->category, 'expenseCategory')->create([
+        Budget::factory()->for($this->user, 'user')->for($this->category, 'expenseCategory')->create([
             'month' => '2026-06-01',
             'amount' => 1000,
         ]);
@@ -154,6 +154,47 @@ class BudgetAlertNotificationTest extends TestCase
                 ->where('payload->alert_level', 'danger')
                 ->exists()
         );
+    }
+
+    public function test_check_alerts_uses_each_users_budget_for_shared_category(): void
+    {
+        $fixedCategory = ExpenseCategory::factory()->fixed()->create([
+            'name' => 'Shared Food',
+            'slug' => 'shared_food',
+        ]);
+        $otherUser = User::factory()->create([
+            'name' => 'Other User',
+            'email' => 'other@example.com',
+        ]);
+
+        Budget::factory()->for($this->user, 'user')->for($fixedCategory, 'expenseCategory')->create([
+            'month' => '2026-06-01',
+            'amount' => 1000,
+        ]);
+        Budget::factory()->for($otherUser, 'user')->for($fixedCategory, 'expenseCategory')->create([
+            'month' => '2026-06-01',
+            'amount' => 2000,
+        ]);
+        Expense::factory()->for($this->user, 'user')->for($fixedCategory, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-06-03'),
+            'amount' => 900,
+        ]);
+        Expense::factory()->for($otherUser, 'user')->for($fixedCategory, 'expenseCategory')->create([
+            'spent_on' => Carbon::parse('2026-06-03'),
+            'amount' => 900,
+        ]);
+
+        $result = app(BudgetAlertService::class)->enqueueAlertsForMonth('2026-06');
+
+        $this->assertSame(1, $result['enqueued']);
+        $this->assertDatabaseHas('outbox_messages', [
+            'event_type' => BudgetAlertService::EVENT_TYPE,
+            'status' => OutboxMessage::STATUS_PENDING,
+        ]);
+        $message = OutboxMessage::query()->where('event_type', BudgetAlertService::EVENT_TYPE)->firstOrFail();
+        $this->assertSame($this->user->id, $message->payload['user_id']);
+        $this->assertSame(1000, $message->payload['budget_amount']);
+        $this->assertEquals(90.0, $message->payload['usage_rate']);
     }
 
     public function test_budget_alert_mail_dispatches_pending_outbox_message(): void

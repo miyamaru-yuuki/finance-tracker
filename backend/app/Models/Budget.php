@@ -10,6 +10,7 @@ class Budget extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'month',
         'expense_category_id',
         'amount',
@@ -24,5 +25,15 @@ class Budget extends Model
     public function expenseCategory()
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function scopeOwnedBy($query, User $user)
+    {
+        return $query->where('user_id', $user->id);
     }
 }

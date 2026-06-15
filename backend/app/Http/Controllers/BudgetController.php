@@ -15,6 +15,7 @@ class BudgetController extends Controller
     {
         $budgets = Budget::query()
             ->with('expenseCategory')
+            ->ownedBy($request->user())
             ->when($request->filled('month'), fn ($query) => $query->where('month', $request->query('month').'-01'))
             ->orderByDesc('month')
             ->orderBy('expense_category_id')
@@ -25,6 +26,8 @@ class BudgetController extends Controller
 
     public function show(Budget $budget)
     {
+        abort_unless($budget->user_id === request()->user()->id, Response::HTTP_NOT_FOUND);
+
         return new BudgetResource($budget->load('expenseCategory'));
     }
 
@@ -39,6 +42,8 @@ class BudgetController extends Controller
 
     public function update(UpdateBudgetRequest $request, Budget $budget)
     {
+        abort_unless($budget->user_id === $request->user()->id, Response::HTTP_NOT_FOUND);
+
         $budget->update($request->validated());
 
         return new BudgetResource($budget->refresh()->load('expenseCategory'));
@@ -46,6 +51,8 @@ class BudgetController extends Controller
 
     public function destroy(Budget $budget): Response
     {
+        abort_unless($budget->user_id === request()->user()->id, Response::HTTP_NOT_FOUND);
+
         $budget->delete();
 
         return response()->noContent();

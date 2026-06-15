@@ -25,17 +25,23 @@ class BudgetAlertService
             ->where('month', $monthDate)
             ->with('expenseCategory')
             ->get()
-            ->keyBy('expense_category_id');
+            ->keyBy(fn (Budget $budget): string => $this->budgetKey((int) $budget->user_id, (int) $budget->expense_category_id));
 
         if ($budgetsByCategory->isEmpty()) {
             return ['month' => $month, 'checked' => 0, 'enqueued' => 0, 'skipped' => 0];
         }
 
+        $budgetCategoryIds = $budgetsByCategory
+            ->values()
+            ->pluck('expense_category_id')
+            ->unique()
+            ->values();
+
         $spentRows = Expense::query()
             ->join('expense_categories', 'expenses.expense_category_id', '=', 'expense_categories.id')
             ->join('users', 'expenses.user_id', '=', 'users.id')
             ->whereBetween('expenses.spent_on', [$start->toDateString(), $end->toDateString()])
-            ->whereIn('expenses.expense_category_id', $budgetsByCategory->keys())
+            ->whereIn('expenses.expense_category_id', $budgetCategoryIds)
             ->selectRaw('
                 expenses.user_id,
                 users.name as user_name,
@@ -59,7 +65,7 @@ class BudgetAlertService
 
         DB::transaction(function () use ($spentRows, $budgetsByCategory, $month, &$checked, &$enqueued, &$skipped): void {
             foreach ($spentRows as $row) {
-                $budget = $budgetsByCategory->get($row->expense_category_id);
+                $budget = $budgetsByCategory->get($this->budgetKey((int) $row->user_id, (int) $row->expense_category_id));
                 if (! $budget) {
                     continue;
                 }
@@ -135,5 +141,10 @@ class BudgetAlertService
             ->where('payload->expense_category_id', $categoryId)
             ->where('payload->alert_level', $alertLevel)
             ->exists();
+    }
+
+    private function budgetKey(int $userId, int $categoryId): string
+    {
+        return "{$userId}:{$categoryId}";
     }
 }
