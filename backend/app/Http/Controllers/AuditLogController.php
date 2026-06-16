@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -21,14 +22,20 @@ class AuditLogController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
+        $from = isset($validated['from'])
+            ? Carbon::parse($validated['from'])->utc()->format('Y-m-d H:i:s')
+            : null;
+        $to = isset($validated['to'])
+            ? Carbon::parse($validated['to'])->utc()->format('Y-m-d H:i:s')
+            : null;
 
         $logs = AuditLog::query()
             ->with('actor:id,name,email')
             ->when(isset($validated['actor_id']), fn ($query) => $query->where('actor_id', $validated['actor_id']))
             ->when(isset($validated['action']), fn ($query) => $query->where('action', $validated['action']))
             ->when(isset($validated['target_type']), fn ($query) => $query->where('target_type', $validated['target_type']))
-            ->when(isset($validated['from']), fn ($query) => $query->where('created_at', '>=', $validated['from']))
-            ->when(isset($validated['to']), fn ($query) => $query->where('created_at', '<=', $validated['to']))
+            ->when($from !== null, fn ($query) => $query->where('created_at', '>=', $from))
+            ->when($to !== null, fn ($query) => $query->where('created_at', '<=', $to))
             ->orderByDesc('created_at')
             ->paginate($validated['per_page'] ?? 20)
             ->appends($request->query());

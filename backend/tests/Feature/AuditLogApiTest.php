@@ -48,6 +48,34 @@ class AuditLogApiTest extends TestCase
             ->assertJsonPath('meta.total', 1);
     }
 
+    public function test_admin_can_filter_audit_logs_by_offset_datetime_range(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $actor = User::factory()->create();
+
+        AuditLog::create([
+            'actor_id' => $actor->id,
+            'action' => 'budget.updated',
+            'target_type' => 'Budget',
+            'target_id' => 10,
+            'created_at' => '2026-06-16 00:30:00',
+        ]);
+        AuditLog::create([
+            'actor_id' => $actor->id,
+            'action' => 'budget.updated',
+            'target_type' => 'Budget',
+            'target_id' => 11,
+            'created_at' => '2026-06-16 02:00:00',
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/admin/audit-logs?from=2026-06-16T09:00:00%2B09:00&to=2026-06-16T09:59:59%2B09:00')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.target_id', 10);
+    }
+
     public function test_non_admin_cannot_list_audit_logs(): void
     {
         Sanctum::actingAs(User::factory()->create());

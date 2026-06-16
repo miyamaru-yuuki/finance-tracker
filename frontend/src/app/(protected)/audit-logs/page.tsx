@@ -83,6 +83,17 @@ const formatDateTime = (value: string) =>
 const compactJson = (value: Record<string, unknown> | null) =>
   value ? JSON.stringify(value, null, 2) : "";
 
+const toApiDateTime = (value: string, endOfMinute = false) => {
+  if (!value) return "";
+
+  const date = new Date(value);
+  if (endOfMinute) {
+    date.setSeconds(59, 999);
+  }
+
+  return date.toISOString();
+};
+
 export default function AuditLogsPage() {
   const user = useAuth();
   const { addToast } = useToast();
@@ -117,8 +128,8 @@ export default function AuditLogsPage() {
       action: appliedFilters.action,
       target_type: appliedFilters.target_type,
       actor_id: appliedFilters.actor_id ? Number(appliedFilters.actor_id) : undefined,
-      from: appliedFilters.from,
-      to: appliedFilters.to,
+      from: toApiDateTime(appliedFilters.from),
+      to: toApiDateTime(appliedFilters.to, true),
     });
 
     if (error) {
