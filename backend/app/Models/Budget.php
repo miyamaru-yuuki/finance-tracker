@@ -11,6 +11,7 @@ class Budget extends Model
 
     protected $fillable = [
         'user_id',
+        'household_id',
         'month',
         'expense_category_id',
         'amount',
@@ -32,8 +33,25 @@ class Budget extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function household()
+    {
+        return $this->belongsTo(Household::class);
+    }
+
     public function scopeOwnedBy($query, User $user)
     {
         return $query->where('user_id', $user->id);
+    }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        $householdId = $user->activeHouseholdId();
+
+        if ($householdId !== null) {
+            return $query->where('household_id', $householdId);
+        }
+
+        return $query->where('user_id', $user->id)
+            ->whereNull('household_id');
     }
 }

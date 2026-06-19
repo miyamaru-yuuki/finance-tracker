@@ -71,8 +71,8 @@ class ExpenseController extends Controller
         }
 
         $query = Expense::query()
-            ->with('expenseCategory')
-            ->where('user_id', $request->user()->id)
+            ->with(['expenseCategory', 'user'])
+            ->visibleTo($request->user())
             ->filter($validated)
             ->sort(
                 $validated['sort'] ?? 'spent_at',
@@ -166,6 +166,8 @@ class ExpenseController extends Controller
                     ->where('is_active', true)
                     ->firstOrFail();
 
+                $householdId = $request->user()->activeHouseholdId();
+
                 if ($idempotencyKey) {
                     $existing = Expense::query()
                         ->where('user_id', $userId)
@@ -179,6 +181,7 @@ class ExpenseController extends Controller
 
                 $expense = Expense::create([
                     'user_id' => $userId,
+                    'household_id' => $householdId,
                     'expense_category_id' => $data['expense_category_id'],
                     'spent_on' => $data['spent_at'],
                     'amount' => $data['amount'],
@@ -261,7 +264,7 @@ class ExpenseController extends Controller
     public function show(Request $request, int $id)
     {
         $expense = Expense::query()
-            ->ownedBy($request->user())
+            ->visibleTo($request->user())
             ->with('expenseCategory')
             ->whereKey($id)
             ->firstOrFail();
@@ -316,7 +319,7 @@ class ExpenseController extends Controller
     public function update(UpdateExpenseRequest $request, int $id, ExpenseService $expenseService)
     {
         $expense = Expense::query()
-            ->ownedBy($request->user())
+            ->visibleTo($request->user())
             ->whereKey($id)
             ->firstOrFail();
 
@@ -338,7 +341,7 @@ class ExpenseController extends Controller
     public function submit(ExpenseStatusTransitionRequest $request, int $id, ExpenseService $expenseService)
     {
         $expense = Expense::query()
-            ->ownedBy($request->user())
+            ->visibleTo($request->user())
             ->whereKey($id)
             ->firstOrFail();
 
@@ -423,7 +426,7 @@ class ExpenseController extends Controller
     public function destroy(Request $request, int $id, ExpenseService $expenseService): Response
     {
         $expense = Expense::query()
-            ->ownedBy($request->user())
+            ->visibleTo($request->user())
             ->whereKey($id)
             ->firstOrFail();
 

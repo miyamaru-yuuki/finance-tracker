@@ -17,6 +17,7 @@ class BudgetResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'household_id' => $this->household_id,
             'month' => Carbon::parse($this->month)->format('Y-m'),
             'expense_category_id' => $this->expense_category_id,
             'category' => new ExpenseCategoryResource($this->whenLoaded('expenseCategory')),

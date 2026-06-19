@@ -19,6 +19,7 @@ const navItems: NavItem[] = [
   { label: "カテゴリ", href: "/categories" },
   { label: "予算", href: "/budgets" },
   { label: "レポート", href: "/reports" },
+  { label: "世帯", href: "/households" },
   { label: "操作ログ", href: "/audit-logs", adminOnly: true },
 ];
 

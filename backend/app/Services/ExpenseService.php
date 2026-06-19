@@ -92,7 +92,6 @@ class ExpenseService
         return DB::transaction(function () use ($expense, $actor, $request, $updates, $expectedVersion, $before): array {
             $updated = Expense::query()
                 ->whereKey($expense->id)
-                ->where('user_id', $actor->id)
                 ->where('lock_version', $expectedVersion)
                 ->update($updates);
 

@@ -58,6 +58,34 @@ class User extends Authenticatable
         return $this->hasMany(Expense::class);
     }
 
+    public function householdMemberships()
+    {
+        return $this->hasMany(HouseholdMember::class);
+    }
+
+    public function households()
+    {
+        return $this->belongsToMany(Household::class, 'household_members')
+            ->withPivot(['role', 'joined_at'])
+            ->withTimestamps();
+    }
+
+    public function householdIds()
+    {
+        return $this->householdMemberships()
+            ->whereHas('household')
+            ->pluck('household_id');
+    }
+
+    public function activeHouseholdId(): ?int
+    {
+        return $this->householdMemberships()
+            ->whereHas('household')
+            ->orderBy('joined_at')
+            ->orderBy('id')
+            ->value('household_id');
+    }
+
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;

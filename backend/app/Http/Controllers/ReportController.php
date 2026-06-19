@@ -68,23 +68,26 @@ class ReportController extends Controller
     )]
     public function summary(ReportSummaryRequest $request): JsonResponse
     {
-        $userId = $request->user()->id;
+        $user = $request->user();
         $month = $request->input('month');
         $categoryId = $request->input('category_id');
 
-        // Validate category ownership if provided
+        $householdId = $user->activeHouseholdId();
+
+        // Validate category visibility for personal users. Household users can
+        // aggregate categories used by other household members.
         if (! empty($categoryId)) {
-            ExpenseCategory::query()
-                ->whereKey($categoryId)
-                ->visibleTo($request->user())
-                ->firstOrFail();
+            $categoryQuery = ExpenseCategory::query()->whereKey($categoryId);
+            if ($householdId === null) {
+                $categoryQuery->visibleTo($request->user());
+            }
+            $categoryQuery->firstOrFail();
         }
 
         $start = CarbonImmutable::createFromFormat('Y-m-d', "{$month}-01", config('app.timezone'))->startOfMonth();
         $end = $start->endOfMonth();
 
-        $baseQuery = Expense::query()
-            ->where('expenses.user_id', $userId)
+        $baseQuery = $this->scopedExpenseQuery($user)
             ->whereBetween('expenses.spent_on', [$start->toDateString(), $end->toDateString()]);
 
         if (! empty($categoryId)) {
@@ -108,12 +111,21 @@ class ReportController extends Controller
             ->orderBy('date')
             ->get();
 
+        $byMember = $baseQuery->clone()
+            ->join('users', 'expenses.user_id', '=', 'users.id')
+            ->selectRaw('expenses.user_id, users.name, users.email, SUM(expenses.amount) as amount, COUNT(*) as count')
+            ->groupBy('expenses.user_id', 'users.name', 'users.email')
+            ->orderByDesc('amount')
+            ->get();
+
         return response()->json([
             'data' => [
                 'month' => $month,
+                'household_id' => $user->activeHouseholdId(),
                 'total_amount' => (int) ($total->total_amount ?? 0),
                 'count' => (int) ($total->total_count ?? 0),
                 'by_category' => $byCategory,
+                'by_member' => $byMember,
                 'daily' => $daily,
             ],
         ]);
@@ -133,19 +145,30 @@ class ReportController extends Controller
             ->get()
             ->keyBy('id');
 
-        $spentByCategory = Expense::query()
-            ->where('expenses.user_id', $user->id)
+        $householdId = $user->activeHouseholdId();
+
+        $spentByCategory = $this->scopedExpenseQuery($user)
             ->whereBetween('expenses.spent_on', [$start->toDateString(), $end->toDateString()])
             ->selectRaw('expense_category_id, COALESCE(SUM(amount), 0) as spent_amount')
             ->groupBy('expense_category_id')
             ->pluck('spent_amount', 'expense_category_id');
 
         $budgetsByCategory = Budget::query()
-            ->where('user_id', $user->id)
             ->where('month', $monthDate)
-            ->whereIn('expense_category_id', $visibleCategories->keys())
+            ->when(
+                $householdId !== null,
+                fn ($query) => $query->where('household_id', $householdId),
+                fn ($query) => $query->where('user_id', $user->id)->whereNull('household_id')
+            )
             ->get()
             ->keyBy('expense_category_id');
+
+        $visibleCategories = $householdId !== null
+            ? ExpenseCategory::query()
+                ->whereIn('id', $spentByCategory->keys()->merge($budgetsByCategory->keys())->unique())
+                ->get()
+                ->keyBy('id')
+            : $visibleCategories;
 
         $categoryIds = $spentByCategory
             ->keys()
@@ -194,6 +217,7 @@ class ReportController extends Controller
         return response()->json([
             'data' => [
                 'month' => $month,
+                'household_id' => $householdId,
                 'over_budget_count' => $rows->where('alert_level', 'danger')->count(),
                 'warning_count' => $rows->where('alert_level', 'warning')->count(),
                 'by_category' => $rows,
@@ -208,5 +232,18 @@ class ReportController extends Controller
             'warning' => 2,
             default => 1,
         };
+    }
+
+    private function scopedExpenseQuery($user)
+    {
+        $householdId = $user->activeHouseholdId();
+
+        if ($householdId !== null) {
+            return Expense::query()->where('expenses.household_id', $householdId);
+        }
+
+        return Expense::query()
+            ->where('expenses.user_id', $user->id)
+            ->whereNull('expenses.household_id');
     }
 }

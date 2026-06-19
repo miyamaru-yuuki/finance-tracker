@@ -16,7 +16,7 @@ class BudgetController extends Controller
     {
         $budgets = Budget::query()
             ->with('expenseCategory')
-            ->ownedBy($request->user())
+            ->visibleTo($request->user())
             ->when($request->filled('month'), fn ($query) => $query->where('month', $request->query('month').'-01'))
             ->orderByDesc('month')
             ->orderBy('expense_category_id')
@@ -27,7 +27,7 @@ class BudgetController extends Controller
 
     public function show(Budget $budget)
     {
-        abort_unless($budget->user_id === request()->user()->id, Response::HTTP_NOT_FOUND);
+        abort_unless($this->canAccessBudget(request()->user(), $budget), Response::HTTP_NOT_FOUND);
 
         return new BudgetResource($budget->load('expenseCategory'));
     }
@@ -51,7 +51,7 @@ class BudgetController extends Controller
 
     public function update(UpdateBudgetRequest $request, Budget $budget, AuditLogService $auditLogService)
     {
-        abort_unless($budget->user_id === $request->user()->id, Response::HTTP_NOT_FOUND);
+        abort_unless($this->canAccessBudget($request->user(), $budget), Response::HTTP_NOT_FOUND);
 
         $before = $budget->getAttributes();
         $budget->update($request->validated());
@@ -70,7 +70,7 @@ class BudgetController extends Controller
 
     public function destroy(Request $request, Budget $budget, AuditLogService $auditLogService): Response
     {
-        abort_unless($budget->user_id === $request->user()->id, Response::HTTP_NOT_FOUND);
+        abort_unless($this->canAccessBudget($request->user(), $budget), Response::HTTP_NOT_FOUND);
 
         $before = $budget->getAttributes();
         $budget->delete();
@@ -84,5 +84,16 @@ class BudgetController extends Controller
         );
 
         return response()->noContent();
+    }
+
+    private function canAccessBudget($user, Budget $budget): bool
+    {
+        $householdId = $user->activeHouseholdId();
+
+        if ($householdId !== null) {
+            return $budget->household_id === $householdId;
+        }
+
+        return $budget->user_id === $user->id && $budget->household_id === null;
     }
 }

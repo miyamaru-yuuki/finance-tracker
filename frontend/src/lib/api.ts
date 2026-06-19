@@ -5,6 +5,9 @@ import {
   ExpenseCategoryUpdateRequest,
   ExpenseCreateRequest,
   ExpenseUpdateRequest,
+  Household,
+  HouseholdInvitation,
+  HouseholdMember,
   ValidationError,
 } from "./api-types";
 
@@ -42,6 +45,7 @@ type ApiError =
 
 export type Budget = {
   id: number;
+  household_id?: number | null;
   month: string;
   expense_category_id: number;
   category?: ExpenseCategory;
@@ -103,6 +107,34 @@ type AuditLogParams = Partial<{
   from: string;
   to: string;
 }>;
+
+export type HouseholdMonthlyReport = {
+  month: string;
+  household_id: number;
+  total_amount: number;
+  count: number;
+  budget_comparison: Array<{
+    category_id: number;
+    category_name: string;
+    budget_amount: number | null;
+    spent_amount: number;
+    remaining_amount: number | null;
+    usage_rate: number | null;
+    alert_level: "normal" | "warning" | "danger";
+  }>;
+};
+
+export type HouseholdCategoryReport = {
+  month: string;
+  household_id: number;
+  by_category: Array<{ category_id: number; category_name: string; amount: number; count: number }>;
+};
+
+export type HouseholdMemberReport = {
+  month: string;
+  household_id: number;
+  by_member: Array<{ user_id: number; name: string; email: string; amount: number; count: number }>;
+};
 
 function getXsrfToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -393,4 +425,90 @@ export async function listAuditLogs(params: AuditLogParams = {}) {
     };
     links: Record<string, string | null>;
   }>(qs ? `/api/admin/audit-logs?${qs}` : "/api/admin/audit-logs");
+}
+
+export async function listHouseholds() {
+  return apiFetch<Household[]>("/api/households");
+}
+
+export async function createHousehold(payload: { name: string }) {
+  return apiFetch<Household>("/api/households", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchHousehold(id: number) {
+  return apiFetch<Household>(`/api/households/${id}`);
+}
+
+export async function updateHousehold(id: number, payload: { name: string }) {
+  return apiFetch<Household>(`/api/households/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteHousehold(id: number) {
+  return apiFetch<undefined>(`/api/households/${id}`, { method: "DELETE" });
+}
+
+export async function listHouseholdMembers(id: number) {
+  return apiFetch<HouseholdMember[]>(`/api/households/${id}/members`);
+}
+
+export async function inviteHouseholdMember(id: number, email: string) {
+  return apiFetch<HouseholdInvitation>(`/api/households/${id}/invitations`, {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function removeHouseholdMember(householdId: number, memberId: number) {
+  return apiFetch<undefined>(`/api/households/${householdId}/members/${memberId}`, { method: "DELETE" });
+}
+
+export async function fetchHouseholdInvitation(token: string) {
+  return apiFetch<HouseholdInvitation>(`/api/household-invitations/${token}`);
+}
+
+export async function acceptHouseholdInvitation(token: string) {
+  return apiFetch<Household>(`/api/household-invitations/${token}/accept`, { method: "POST" });
+}
+
+export async function listHouseholdExpenses(householdId: number, params: ListExpenseParams = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    search.set(k, String(v));
+  });
+  const qs = search.toString();
+  return apiFetch<{
+    data: Expense[];
+    meta: {
+      current_page: number;
+      last_page: number;
+      per_page: number;
+      total: number;
+    };
+    links: Record<string, string | null>;
+  }>(qs ? `/api/households/${householdId}/expenses?${qs}` : `/api/households/${householdId}/expenses`);
+}
+
+export async function fetchHouseholdMonthlyReport(householdId: number, month: string) {
+  return apiFetch<HouseholdMonthlyReport>(
+    `/api/households/${householdId}/reports/monthly?${new URLSearchParams({ month }).toString()}`,
+  );
+}
+
+export async function fetchHouseholdCategoryReport(householdId: number, month: string) {
+  return apiFetch<HouseholdCategoryReport>(
+    `/api/households/${householdId}/reports/categories?${new URLSearchParams({ month }).toString()}`,
+  );
+}
+
+export async function fetchHouseholdMemberReport(householdId: number, month: string) {
+  return apiFetch<HouseholdMemberReport>(
+    `/api/households/${householdId}/reports/members?${new URLSearchParams({ month }).toString()}`,
+  );
 }

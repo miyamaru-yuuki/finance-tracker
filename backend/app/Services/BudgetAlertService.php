@@ -21,57 +21,23 @@ class BudgetAlertService
         $start = CarbonImmutable::createFromFormat('Y-m-d', $monthDate, config('app.timezone'))->startOfMonth();
         $end = $start->endOfMonth();
 
-        $budgetsByCategory = Budget::query()
+        $budgets = Budget::query()
             ->where('month', $monthDate)
-            ->with('expenseCategory')
-            ->get()
-            ->keyBy(fn (Budget $budget): string => $this->budgetKey((int) $budget->user_id, (int) $budget->expense_category_id));
+            ->with(['expenseCategory', 'user'])
+            ->get();
 
-        if ($budgetsByCategory->isEmpty()) {
+        if ($budgets->isEmpty()) {
             return ['month' => $month, 'checked' => 0, 'enqueued' => 0, 'skipped' => 0];
         }
-
-        $budgetCategoryIds = $budgetsByCategory
-            ->values()
-            ->pluck('expense_category_id')
-            ->unique()
-            ->values();
-
-        $spentRows = Expense::query()
-            ->join('expense_categories', 'expenses.expense_category_id', '=', 'expense_categories.id')
-            ->join('users', 'expenses.user_id', '=', 'users.id')
-            ->whereBetween('expenses.spent_on', [$start->toDateString(), $end->toDateString()])
-            ->whereIn('expenses.expense_category_id', $budgetCategoryIds)
-            ->selectRaw('
-                expenses.user_id,
-                users.name as user_name,
-                users.email as user_email,
-                expenses.expense_category_id,
-                expense_categories.name as category_name,
-                COALESCE(SUM(expenses.amount), 0) as spent_amount
-            ')
-            ->groupBy(
-                'expenses.user_id',
-                'users.name',
-                'users.email',
-                'expenses.expense_category_id',
-                'expense_categories.name'
-            )
-            ->get();
 
         $checked = 0;
         $enqueued = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($spentRows, $budgetsByCategory, $month, &$checked, &$enqueued, &$skipped): void {
-            foreach ($spentRows as $row) {
-                $budget = $budgetsByCategory->get($this->budgetKey((int) $row->user_id, (int) $row->expense_category_id));
-                if (! $budget) {
-                    continue;
-                }
-
+        DB::transaction(function () use ($budgets, $start, $end, $month, &$checked, &$enqueued, &$skipped): void {
+            foreach ($budgets as $budget) {
                 $checked++;
-                $spentAmount = (int) $row->spent_amount;
+                $spentAmount = $this->spentAmountForBudget($budget, $start, $end);
                 $budgetAmount = (int) $budget->amount;
                 $usageRate = $budgetAmount > 0 ? round(($spentAmount / $budgetAmount) * 100, 1) : null;
                 $alertLevel = $this->alertLevel($usageRate, (int) $budget->alert_threshold);
@@ -80,7 +46,7 @@ class BudgetAlertService
                     continue;
                 }
 
-                if ($this->notificationExists($month, (int) $row->user_id, (int) $row->expense_category_id, $alertLevel)) {
+                if ($this->notificationExists($month, (int) $budget->user_id, (int) $budget->expense_category_id, $alertLevel)) {
                     $skipped++;
 
                     continue;
@@ -90,11 +56,12 @@ class BudgetAlertService
                     'event_type' => self::EVENT_TYPE,
                     'payload' => [
                         'month' => $month,
-                        'user_id' => (int) $row->user_id,
-                        'user_name' => $row->user_name,
-                        'user_email' => $row->user_email,
-                        'expense_category_id' => (int) $row->expense_category_id,
-                        'category_name' => $row->category_name,
+                        'household_id' => $budget->household_id,
+                        'user_id' => (int) $budget->user_id,
+                        'user_name' => $budget->user?->name,
+                        'user_email' => $budget->user?->email,
+                        'expense_category_id' => (int) $budget->expense_category_id,
+                        'category_name' => $budget->expenseCategory?->name,
                         'budget_amount' => $budgetAmount,
                         'spent_amount' => $spentAmount,
                         'remaining_amount' => $budgetAmount - $spentAmount,
@@ -143,8 +110,16 @@ class BudgetAlertService
             ->exists();
     }
 
-    private function budgetKey(int $userId, int $categoryId): string
+    private function spentAmountForBudget(Budget $budget, CarbonImmutable $start, CarbonImmutable $end): int
     {
-        return "{$userId}:{$categoryId}";
+        return (int) Expense::query()
+            ->where('expense_category_id', $budget->expense_category_id)
+            ->whereBetween('spent_on', [$start->toDateString(), $end->toDateString()])
+            ->when(
+                $budget->household_id !== null,
+                fn ($query) => $query->where('household_id', $budget->household_id),
+                fn ($query) => $query->where('user_id', $budget->user_id)->whereNull('household_id')
+            )
+            ->sum('amount');
     }
 }

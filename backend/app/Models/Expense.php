@@ -17,6 +17,7 @@ class Expense extends Model
 
     protected $fillable = [
         'user_id',
+        'household_id',
         'expense_category_id',
         'spent_on',
         'amount',
@@ -47,6 +48,11 @@ class Expense extends Model
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
     }
 
+    public function household()
+    {
+        return $this->belongsTo(Household::class);
+    }
+
     public function decidedBy()
     {
         return $this->belongsTo(User::class, 'decided_by');
@@ -60,6 +66,18 @@ class Expense extends Model
     public function scopeOwnedBy($query, User $user)
     {
         return $query->where('user_id', $user->id);
+    }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        $householdId = $user->activeHouseholdId();
+
+        if ($householdId !== null) {
+            return $query->where('household_id', $householdId);
+        }
+
+        return $query->where('user_id', $user->id)
+            ->whereNull('household_id');
     }
 
     public function scopeFilter($query, array $filters)
@@ -131,8 +149,23 @@ class Expense extends Model
 
     public function canBeEditedBy(User $user): bool
     {
-        return $this->user_id === $user->id
-            && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_REJECTED], true);
+        if (! in_array($this->status, [self::STATUS_DRAFT, self::STATUS_REJECTED], true)) {
+            return false;
+        }
+
+        if ($this->household_id === null) {
+            return $this->user_id === $user->id;
+        }
+
+        if ($this->user_id === $user->id) {
+            return true;
+        }
+
+        return HouseholdMember::query()
+            ->where('household_id', $this->household_id)
+            ->where('user_id', $user->id)
+            ->where('role', Household::ROLE_ADMIN)
+            ->exists();
     }
 
     public function canBeSubmittedBy(User $user): bool

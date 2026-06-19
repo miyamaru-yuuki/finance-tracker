@@ -11,6 +11,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'spent_at', type: 'string', format: 'date'),
         new OA\Property(property: 'amount', type: 'integer', minimum: 1, example: 1200),
+        new OA\Property(property: 'household_id', type: 'integer', format: 'int64', nullable: true),
         new OA\Property(property: 'expense_category_id', type: 'integer', format: 'int64'),
         new OA\Property(property: 'category', ref: '#/components/schemas/ExpenseCategory'),
         new OA\Property(property: 'memo', type: 'string', nullable: true, maxLength: 255),
@@ -125,5 +126,55 @@ class ExpenseCategoryCreateRequestSchema
     ]
 )]
 class ExpenseCategoryUpdateRequestSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'Household',
+    required: ['id', 'name', 'created_by'],
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'name', type: 'string', maxLength: 100, example: '山田家'),
+        new OA\Property(property: 'created_by', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'role', type: 'string', enum: ['admin', 'member'], nullable: true),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time', nullable: true),
+    ]
+)]
+class HouseholdSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'HouseholdMember',
+    required: ['id', 'household_id', 'user_id', 'role'],
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'household_id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'user_id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'role', type: 'string', enum: ['admin', 'member']),
+        new OA\Property(property: 'joined_at', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'user', ref: '#/components/schemas/User'),
+    ]
+)]
+class HouseholdMemberSchema
+{
+}
+
+#[OA\Schema(
+    schema: 'HouseholdInvitation',
+    required: ['id', 'household_id', 'invited_email', 'invited_by', 'token', 'expires_at'],
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'household_id', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'invited_email', type: 'string', format: 'email'),
+        new OA\Property(property: 'invited_by', type: 'integer', format: 'int64'),
+        new OA\Property(property: 'token', type: 'string'),
+        new OA\Property(property: 'invite_url', type: 'string', nullable: true),
+        new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'accepted_at', type: 'string', format: 'date-time', nullable: true),
+    ]
+)]
+class HouseholdInvitationSchema
 {
 }

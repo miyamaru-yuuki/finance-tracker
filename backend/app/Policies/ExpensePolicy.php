@@ -12,7 +12,13 @@ class ExpensePolicy
 
     public function view(User $user, Expense $expense): bool
     {
-        return $expense->user_id === $user->id;
+        if ($expense->household_id === null) {
+            return $expense->user_id === $user->id;
+        }
+
+        return $user->householdMemberships()
+            ->where('household_id', $expense->household_id)
+            ->exists();
     }
 
     public function update(User $user, Expense $expense): bool

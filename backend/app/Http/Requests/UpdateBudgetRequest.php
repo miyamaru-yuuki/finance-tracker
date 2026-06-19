@@ -78,9 +78,13 @@ class UpdateBudgetRequest extends FormRequest
             : $budget->expense_category_id;
 
         return Budget::query()
-            ->where('user_id', $budget->user_id)
             ->where('month', $month)
             ->where('expense_category_id', $categoryId)
+            ->when(
+                $budget->household_id !== null,
+                fn ($query) => $query->where('household_id', $budget->household_id),
+                fn ($query) => $query->where('user_id', $budget->user_id)->whereNull('household_id')
+            )
             ->whereKeyNot($budget->id)
             ->exists();
     }

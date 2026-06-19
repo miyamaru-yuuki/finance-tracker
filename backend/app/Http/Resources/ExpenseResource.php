@@ -18,6 +18,7 @@ class ExpenseResource extends JsonResource
             'id' => $this->id,
             'spent_at' => $this->spent_on->toDateString(),
             'amount' => $this->amount,
+            'household_id' => $this->household_id,
             'expense_category_id' => $this->expense_category_id,
             'category' => new ExpenseCategoryResource($this->whenLoaded('expenseCategory')),
             'user' => $this->whenLoaded('user', fn () => [

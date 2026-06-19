@@ -58,16 +58,23 @@ class StoreBudgetRequest extends FormRequest
         $data['month'] = $this->normalizedMonth();
         $data['alert_threshold'] = $data['alert_threshold'] ?? 80;
         $data['user_id'] = $this->user()->id;
+        $data['household_id'] = $this->user()->activeHouseholdId();
 
         return $data;
     }
 
     private function hasDuplicate(): bool
     {
+        $householdId = $this->user()->activeHouseholdId();
+
         return Budget::query()
-            ->where('user_id', $this->user()->id)
             ->where('month', $this->normalizedMonth())
             ->where('expense_category_id', $this->integer('expense_category_id'))
+            ->when(
+                $householdId !== null,
+                fn ($query) => $query->where('household_id', $householdId),
+                fn ($query) => $query->where('user_id', $this->user()->id)->whereNull('household_id')
+            )
             ->exists();
     }
 

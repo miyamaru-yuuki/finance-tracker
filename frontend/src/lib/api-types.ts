@@ -60,6 +60,7 @@ export interface components {
       spent_at: string;
       /** @example 1200 */
       amount: number;
+      household_id?: number | null;
       /** Format: int64 */
       expense_category_id: number;
       category?: components["schemas"]["ExpenseCategory"];
@@ -186,6 +187,40 @@ export type ExpenseUpdateRequest = components["schemas"]["ExpenseUpdateRequest"]
 export type ExpenseCategoryCreateRequest = components["schemas"]["ExpenseCategoryCreateRequest"];
 export type ExpenseCategoryUpdateRequest = components["schemas"]["ExpenseCategoryUpdateRequest"];
 export type ValidationError = components["schemas"]["ValidationError"];
+
+export type Household = {
+  id: number;
+  name: string;
+  created_by: number;
+  role?: "admin" | "member";
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type HouseholdMember = {
+  id: number;
+  household_id: number;
+  user_id: number;
+  role: "admin" | "member";
+  joined_at?: string | null;
+  user?: {
+    id: number;
+    name: string;
+    email: string;
+  };
+};
+
+export type HouseholdInvitation = {
+  id: number;
+  household_id: number;
+  invited_email: string;
+  invited_by: number;
+  token: string;
+  invite_url?: string | null;
+  expires_at: string;
+  accepted_at?: string | null;
+  household?: Household;
+};
 
 export type $defs = Record<string, never>;
 
