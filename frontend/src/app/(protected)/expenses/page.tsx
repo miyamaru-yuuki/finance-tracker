@@ -428,11 +428,11 @@ export default function ExpensesPage() {
     })[status];
 
   return (
-    <div className='min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 text-slate-900'>
-      <main className='mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8'>
+    <div className='text-slate-900'>
+      <main className='flex flex-col gap-8'>
         <div className='space-y-6'>
           <header className='space-y-3'>
-            <span className='inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700'>
+            <span className='inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700'>
               ファイナンストラッカー
             </span>
             <div className='flex flex-col gap-1'>
@@ -445,7 +445,7 @@ export default function ExpensesPage() {
 
           <form
             onSubmit={handleFilterSubmit}
-            className='grid gap-3 rounded-xl border border-slate-200 bg-white/80 p-4 shadow-sm md:grid-cols-4'>
+            className='grid gap-3 rounded-lg border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-200/70 md:grid-cols-4'>
             <div className='space-y-1'>
               <Label htmlFor='q'>メモ検索</Label>
               <Input
@@ -505,12 +505,12 @@ export default function ExpensesPage() {
           </form>
 
           <div className='grid gap-6 lg:grid-cols-[1fr,1.1fr]'>
-            <div className='rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-lg shadow-emerald-50 backdrop-blur'>
-              <div className='space-y-1 border-b border-slate-100 pb-4'>
-                <h2 className='text-2xl font-semibold text-slate-900'>支出を登録</h2>
+            <div className='overflow-hidden rounded-lg border border-slate-200/80 bg-white shadow-sm shadow-slate-200/70'>
+              <div className='space-y-1 border-b border-slate-100 bg-slate-50/70 px-6 py-4'>
+                <h2 className='text-base font-semibold text-slate-950'>支出を登録</h2>
                 <p className='text-sm text-slate-500'>必須項目を入力し、保存してください。</p>
               </div>
-              <form className='mt-6 space-y-5' onSubmit={handleCreateSubmit}>
+              <form className='space-y-5 p-6' onSubmit={handleCreateSubmit}>
                 <Label className='space-y-2'>
                   <span className='text-sm font-medium text-slate-800'>カテゴリ</span>
                   {loadingCategories && (
@@ -589,16 +589,17 @@ export default function ExpensesPage() {
             </div>
 
             <div className='space-y-6'>
-              <section className='rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-lg shadow-slate-100'>
-                <div className='flex items-center justify-between border-b border-slate-100 pb-4'>
+              <section className='overflow-hidden rounded-lg border border-slate-200/80 bg-white shadow-sm shadow-slate-200/70'>
+                <div className='flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-6 py-4'>
                   <div>
-                    <h2 className='text-2xl font-semibold text-slate-900'>支出一覧</h2>
+                    <h2 className='text-base font-semibold text-slate-950'>支出一覧</h2>
                     <p className='text-sm text-slate-500'>登録済みの支出を確認し、必要に応じて編集できます。</p>
                   </div>
                   <Badge className='bg-slate-100 text-slate-700'>{meta?.total ?? expenses.length} 件</Badge>
                 </div>
 
-                <div className='mt-4 rounded-xl border border-slate-200'>
+                <div className='p-6'>
+                <div className='rounded-lg border border-slate-200'>
                   <div className='overflow-x-auto overflow-y-visible'>
                     <Table>
                     <TableHeader>
@@ -683,10 +684,11 @@ export default function ExpensesPage() {
                     </Button>
                   </div>
                 </div>
+                </div>
               </section>
 
               {isAdmin && (
-                <section className='rounded-2xl border border-amber-200 bg-amber-50/70 p-6 shadow-lg shadow-amber-100'>
+                <section className='rounded-lg border border-amber-200 bg-amber-50/70 p-6 shadow-sm shadow-amber-100'>
                   <div className='flex items-center justify-between border-b border-amber-100 pb-4'>
                     <div>
                       <h2 className='text-2xl font-semibold text-amber-900'>承認待ち</h2>

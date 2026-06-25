@@ -6,11 +6,12 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  default: "bg-slate-900 text-white hover:bg-slate-800 border border-slate-900",
+  default:
+    "border border-slate-950 bg-slate-950 text-white shadow-sm shadow-slate-300/80 hover:bg-slate-800",
   outline:
-    "bg-white text-slate-900 border border-slate-200 hover:bg-slate-50 hover:border-slate-300",
-  ghost: "bg-transparent text-slate-700 hover:bg-slate-100 border border-transparent",
-  danger: "bg-red-600 text-white hover:bg-red-500 border border-red-600",
+    "border border-slate-200 bg-white text-slate-900 shadow-sm shadow-slate-200/70 hover:border-slate-300 hover:bg-slate-50",
+  ghost: "border border-transparent bg-transparent text-slate-700 hover:bg-slate-100",
+  danger: "border border-red-600 bg-red-600 text-white shadow-sm shadow-red-200 hover:bg-red-500",
 };
 
 const sizeClasses: Record<NonNullable<ButtonProps["size"]>, string> = {
@@ -23,7 +24,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
-        className={`inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold transition ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+        className={`inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
         {...props}
       />
     );

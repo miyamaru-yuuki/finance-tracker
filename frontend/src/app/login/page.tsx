@@ -35,16 +35,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 via-white to-slate-100 px-4">
-      <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 bg-white/95 p-8 shadow-lg shadow-emerald-50 backdrop-blur">
-        <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-lg font-semibold text-emerald-700">
-            ¥
+    <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top_left,#d1fae5_0,#f8fafc_38%,#e2e8f0_100%)] px-4 py-10">
+      <div className="w-full max-w-md overflow-hidden rounded-lg border border-slate-200/80 bg-white shadow-2xl shadow-slate-300/50">
+        <div className="border-b border-slate-100 bg-slate-950 px-8 py-7 text-white">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-400 text-lg font-black text-slate-950 shadow-lg shadow-emerald-950/30">
+              ¥
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-200">Finance Tracker</p>
+              <h1 className="text-xl font-bold text-white">ログイン</h1>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">ログイン</h1>
-          <p className="text-sm text-slate-600">メールアドレスとパスワードを入力してください。</p>
+          <p className="mt-4 text-sm leading-6 text-slate-300">メールアドレスとパスワードを入力してください。</p>
         </div>
-
+        <div className="space-y-6 p-8">
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
             <Label htmlFor="email">メールアドレス</Label>
@@ -75,6 +80,7 @@ export default function LoginPage() {
             {loading ? "送信中..." : "ログイン"}
           </Button>
         </form>
+        </div>
       </div>
     </div>
   );
