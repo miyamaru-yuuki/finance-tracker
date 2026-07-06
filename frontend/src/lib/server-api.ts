@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import type { Expense, ExpenseCategory, ValidationError } from "./api-types";
-import type { BudgetSummary } from "./api";
+import type { Budget, BudgetSummary } from "./api";
 
 type ApiError =
   | { status: 404; message: string }
@@ -143,6 +143,14 @@ export async function listApprovalQueue(params: ListExpenseParams = {}) {
 
 export async function listExpenseCategories() {
   return serverApiFetch<ExpenseCategory[]>("/api/expense-categories");
+}
+
+export async function listBudgets(month?: string) {
+  const search = new URLSearchParams();
+  if (month) search.set("month", month);
+  const qs = search.toString();
+
+  return serverApiFetch<Budget[]>(qs ? `/api/budgets?${qs}` : "/api/budgets");
 }
 
 export async function fetchSummary(month: string, categoryId?: number) {
