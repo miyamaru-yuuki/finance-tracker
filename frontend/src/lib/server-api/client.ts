@@ -1,0 +1,88 @@
+import "server-only";
+
+import { cookies, headers } from "next/headers";
+import type { ValidationError } from "../api-types";
+
+export type ApiError =
+  | { status: 404; message: string }
+  | { status: 422; message: string; errors: ValidationError["errors"] }
+  | { status: 401; message: string }
+  | { status: number; message: string };
+
+function isLocalDevHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+async function resolveRequestOrigin(): Promise<string> {
+  const requestHeaders = await headers();
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+
+  if (!host) {
+    return "http://localhost:3000";
+  }
+
+  return `${protocol}://${host}`;
+}
+
+async function resolveServerApiBase(): Promise<string> {
+  const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+  const frontendOrigin = new URL(await resolveRequestOrigin());
+  const normalizedBase = new URL(configuredBase);
+
+  if (isLocalDevHost(normalizedBase.hostname) && isLocalDevHost(frontendOrigin.hostname)) {
+    normalizedBase.hostname = frontendOrigin.hostname;
+  }
+
+  return normalizedBase.toString().replace(/\/$/, "");
+}
+
+async function buildCookieHeader(): Promise<string> {
+  return (await cookies())
+    .getAll()
+    .map(({ name, value }) => `${name}=${value}`)
+    .join("; ");
+}
+
+export async function serverApiFetch<T>(path: string): Promise<{ data?: T; error?: ApiError }> {
+  const frontendOrigin = await resolveRequestOrigin();
+  const cookieHeader = await buildCookieHeader();
+
+  const response = await fetch(`${await resolveServerApiBase()}${path}`, {
+    headers: {
+      Accept: "application/json",
+      Cookie: cookieHeader,
+      Origin: frontendOrigin,
+      Referer: `${frontendOrigin}/`,
+      "X-Requested-With": "XMLHttpRequest",
+    },
+    cache: "no-store",
+  });
+
+  if (response.status === 204) {
+    return { data: undefined as T };
+  }
+
+  const json = await response.json().catch(() => ({}));
+
+  if (response.ok) {
+    if (json?.meta || json?.links) {
+      return { data: json as T };
+    }
+    return { data: (json.data ?? json) as T };
+  }
+
+  if (response.status === 422) {
+    return { error: { status: 422, message: json.message ?? "Validation error", errors: json.errors ?? {} } };
+  }
+
+  if (response.status === 404) {
+    return { error: { status: 404, message: json.message ?? "Not found" } };
+  }
+
+  if (response.status === 401) {
+    return { error: { status: 401, message: json.message ?? "Unauthorized" } };
+  }
+
+  return { error: { status: response.status, message: json.message ?? response.statusText } };
+}
