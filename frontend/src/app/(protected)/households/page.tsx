@@ -44,9 +44,10 @@ export default function HouseholdsPage() {
     }
 
     setSaving(true);
-    const { error } = await createHousehold({ name: name.trim() });
+    const { error, sessionExpired } = await createHousehold({ name: name.trim() });
     setSaving(false);
 
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "作成失敗", description: getApiErrorMessage(error, "世帯を作成できませんでした") });
       return;

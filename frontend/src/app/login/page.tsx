@@ -17,9 +17,10 @@ export default function LoginPage() {
     e.preventDefault();
     setErrors({});
     setLoading(true);
-    const { error } = await login(email, password);
+    const { error, sessionExpired } = await login(email, password);
     setLoading(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422) {
       setErrors({ credentials: "メールアドレスまたはパスワードが違います" });
       addToast({ variant: "destructive", title: "ログイン失敗", description: "認証情報を確認してください" });

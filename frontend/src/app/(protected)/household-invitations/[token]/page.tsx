@@ -36,9 +36,10 @@ export default function HouseholdInvitationPage() {
 
   const handleAccept = async () => {
     setAccepting(true);
-    const { data, error } = await acceptHouseholdInvitation(token);
+    const { data, error, sessionExpired } = await acceptHouseholdInvitation(token);
     setAccepting(false);
 
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "参加失敗", description: getApiErrorMessage(error, "世帯に参加できませんでした") });
       return;

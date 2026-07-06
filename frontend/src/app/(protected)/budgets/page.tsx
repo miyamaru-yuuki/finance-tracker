@@ -189,7 +189,7 @@ export default function BudgetsPage() {
     }
 
     setSaving(true);
-    const { error } = await createBudget({
+    const { error, sessionExpired } = await createBudget({
       month,
       expense_category_id: Number(selectedCreateCategoryId),
       amount: Number(createForm.amount),
@@ -197,6 +197,7 @@ export default function BudgetsPage() {
     });
     setSaving(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422 && "errors" in error) {
       setCreateErrors(error.errors);
       addToast({ variant: "destructive", title: "登録できません", description: "同じ月・カテゴリの予算が既にある可能性があります" });
@@ -241,7 +242,7 @@ export default function BudgetsPage() {
     }
 
     setUpdating(true);
-    const { error } = await updateBudget(editing.id, {
+    const { error, sessionExpired } = await updateBudget(editing.id, {
       month: editForm.month,
       expense_category_id: Number(editForm.expense_category_id),
       amount: Number(editForm.amount),
@@ -249,6 +250,7 @@ export default function BudgetsPage() {
     });
     setUpdating(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422 && "errors" in error) {
       setEditErrors(error.errors);
       addToast({ variant: "destructive", title: "更新できません", description: "同じ月・カテゴリの予算が既にある可能性があります" });
@@ -269,7 +271,8 @@ export default function BudgetsPage() {
     const ok = window.confirm(`${budget.category?.name ?? "このカテゴリ"} の予算を削除しますか？`);
     if (!ok) return;
 
-    const { error } = await deleteBudget(budget.id);
+    const { error, sessionExpired } = await deleteBudget(budget.id);
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "削除失敗", description: getApiErrorMessage(error, "予算を削除できませんでした") });
       return;

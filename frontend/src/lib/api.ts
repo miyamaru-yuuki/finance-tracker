@@ -37,11 +37,15 @@ function resolveApiBase(): string {
 const apiBase = resolveApiBase();
 const sessionExpiredEvent = "finance-tracker:session-expired";
 
-type ApiError =
+export type ApiError =
   | { status: 404; message: string }
   | { status: 422; message: string; errors: ValidationError["errors"] }
-  | { status: 401; message: string }
   | { status: number; message: string };
+
+type ApiResult<T> =
+  | { data?: T; error?: undefined; sessionExpired?: false }
+  | { data?: undefined; error: ApiError; sessionExpired?: false }
+  | { data?: undefined; error?: undefined; sessionExpired: true };
 
 export type Budget = {
   id: number;
@@ -150,7 +154,7 @@ function notifySessionExpired() {
 async function apiFetch<T>(
   path: string,
   init?: RequestInit,
-): Promise<{ data?: T; error?: ApiError }> {
+): Promise<ApiResult<T>> {
   const method = (init?.method ?? "GET").toUpperCase();
 
   if (method !== "GET" && !getXsrfToken()) {
@@ -210,7 +214,11 @@ async function apiFetch<T>(
   }
   if (res.status === 401) {
     notifySessionExpired();
-    return { error: { status: 401, message: json.message ?? "Unauthorized" } };
+    return { sessionExpired: true };
+  }
+  if (res.status === 419) {
+    notifySessionExpired();
+    return { sessionExpired: true };
   }
 
   return { error: { status: res.status, message: json.message ?? res.statusText } };

@@ -165,9 +165,10 @@ export function ExpensesClient({
     };
 
     setSaving(true);
-    const { error } = await createExpense(payload, idempotencyKeyRef.current);
+    const { error, sessionExpired } = await createExpense(payload, idempotencyKeyRef.current);
     setSaving(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422 && "errors" in error) {
       setCreateErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
@@ -228,9 +229,10 @@ export function ExpensesClient({
     };
 
     setUpdating(true);
-    const { error } = await updateExpense(editing.id, payload);
+    const { error, sessionExpired } = await updateExpense(editing.id, payload);
     setUpdating(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422 && "errors" in error) {
       setEditErrors(error.errors);
       addToast({ variant: "destructive", title: "入力エラー", description: "内容を確認してください" });
@@ -266,7 +268,8 @@ export function ExpensesClient({
     const ok = window.confirm("削除してよいですか？");
     if (!ok) return;
 
-    const { error } = await deleteExpense(id);
+    const { error, sessionExpired } = await deleteExpense(id);
+    if (sessionExpired) return;
     if (error?.status === 404) {
       addToast({ variant: "destructive", title: "削除失敗", description: "対象が見つかりません" });
       return;
@@ -286,9 +289,10 @@ export function ExpensesClient({
 
   const handleSubmitExpense = async (expense: Expense) => {
     setProcessingStatusId(expense.id);
-    const { error } = await submitExpense(expense.id, expense.lock_version);
+    const { error, sessionExpired } = await submitExpense(expense.id, expense.lock_version);
     setProcessingStatusId(null);
 
+    if (sessionExpired) return;
     if (error?.status === 409) {
       addToast({
         variant: "destructive",
@@ -309,10 +313,12 @@ export function ExpensesClient({
 
   const handleApproveExpense = async (expense: Expense) => {
     setProcessingStatusId(expense.id);
-    const { error } = await approveExpense(expense.id, expense.lock_version);
+    const { error, sessionExpired } = await approveExpense(expense.id, expense.lock_version);
     setProcessingStatusId(null);
 
-    if (error?.status === 409) {
+    if (sessionExpired) {
+      return;
+    } else if (error?.status === 409) {
       addToast({
         variant: "destructive",
         title: "承認失敗",
@@ -332,10 +338,12 @@ export function ExpensesClient({
     if (reason === null) return;
 
     setProcessingStatusId(expense.id);
-    const { error } = await rejectExpense(expense.id, expense.lock_version, reason);
+    const { error, sessionExpired } = await rejectExpense(expense.id, expense.lock_version, reason);
     setProcessingStatusId(null);
 
-    if (error?.status === 409) {
+    if (sessionExpired) {
+      return;
+    } else if (error?.status === 409) {
       addToast({
         variant: "destructive",
         title: "却下失敗",

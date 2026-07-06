@@ -150,9 +150,10 @@ export default function HouseholdDetailPage() {
     event.preventDefault();
     setSavingInvite(true);
     setInviteUrl(null);
-    const { data, error } = await inviteHouseholdMember(householdId, inviteEmail);
+    const { data, error, sessionExpired } = await inviteHouseholdMember(householdId, inviteEmail);
     setSavingInvite(false);
 
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "招待失敗", description: getApiErrorMessage(error, "招待を作成できませんでした") });
       return;
@@ -173,7 +174,7 @@ export default function HouseholdDetailPage() {
     }
 
     setSavingExpense(true);
-    const { error } = await createExpense(
+    const { error, sessionExpired } = await createExpense(
       {
         expense_category_id: Number(expenseForm.expense_category_id),
         spent_at: expenseForm.spent_at,
@@ -184,6 +185,7 @@ export default function HouseholdDetailPage() {
     );
     setSavingExpense(false);
 
+    if (sessionExpired) return;
     if (error?.status === 422 && "errors" in error) {
       setCreateErrors(error.errors);
       return;
@@ -202,7 +204,8 @@ export default function HouseholdDetailPage() {
 
   const handleRemoveMember = async (member: HouseholdMember) => {
     if (!window.confirm(`${member.user?.name ?? member.user_id} を世帯から削除しますか？`)) return;
-    const { error } = await removeHouseholdMember(householdId, member.id);
+    const { error, sessionExpired } = await removeHouseholdMember(householdId, member.id);
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "削除失敗", description: getApiErrorMessage(error, "メンバーを削除できませんでした") });
       return;
@@ -215,9 +218,10 @@ export default function HouseholdDetailPage() {
     if (!window.confirm(`${household.name} を削除しますか？支出や予算の履歴は保持されます。`)) return;
 
     setDeletingHousehold(true);
-    const { error } = await deleteHousehold(householdId);
+    const { error, sessionExpired } = await deleteHousehold(householdId);
     setDeletingHousehold(false);
 
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "削除失敗", description: getApiErrorMessage(error, "世帯を削除できませんでした") });
       return;

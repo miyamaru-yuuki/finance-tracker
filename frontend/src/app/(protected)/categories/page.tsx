@@ -131,7 +131,8 @@ export default function CategoriesPage() {
         sort_order: Number(createForm.sort_order),
         is_active: true,
       };
-      const { data, error } = await createExpenseCategory(payload);
+      const { data, error, sessionExpired } = await createExpenseCategory(payload);
+      if (sessionExpired) return;
       if (error) {
         if (error.status === 422 && "errors" in error) {
           setCreateErrors(error.errors);
@@ -175,7 +176,8 @@ export default function CategoriesPage() {
         sort_order: Number(fixedForm.sort_order),
         is_active: true,
       };
-      const { data, error } = await createFixedExpenseCategory(payload);
+      const { data, error, sessionExpired } = await createFixedExpenseCategory(payload);
+      if (sessionExpired) return;
       if (error) {
         if (error.status === 422 && "errors" in error) {
           setFixedErrors(error.errors);
@@ -232,7 +234,8 @@ export default function CategoriesPage() {
         sort_order: Number(editForm.sort_order),
         is_active: editForm.is_active,
       };
-      const { data, error } = await updateExpenseCategory(editing.id, payload);
+      const { data, error, sessionExpired } = await updateExpenseCategory(editing.id, payload);
+      if (sessionExpired) return;
       if (error) {
         if (error.status === 422 && "errors" in error) {
           setEditErrors(error.errors);
@@ -263,7 +266,8 @@ export default function CategoriesPage() {
 
   const handleDelete = async (category: ExpenseCategory) => {
     if (!window.confirm(`「${category.name}」を削除しますか？`)) return;
-    const { error } = await deleteExpenseCategory(category.id);
+    const { error, sessionExpired } = await deleteExpenseCategory(category.id);
+    if (sessionExpired) return;
     if (error) {
       addToast({ variant: "destructive", title: "削除エラー", description: getApiErrorMessage(error, "削除に失敗しました") });
       return;
