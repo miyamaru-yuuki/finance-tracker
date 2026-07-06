@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies, headers } from "next/headers";
-import type { Expense, ExpenseCategory, ValidationError } from "./api-types";
+import type { Expense, ExpenseCategory, Household, ValidationError } from "./api-types";
 import type { Budget, BudgetSummary } from "./api";
 
 type ApiError =
@@ -151,6 +151,10 @@ export async function listBudgets(month?: string) {
   const qs = search.toString();
 
   return serverApiFetch<Budget[]>(qs ? `/api/budgets?${qs}` : "/api/budgets");
+}
+
+export async function listHouseholds() {
+  return serverApiFetch<Household[]>("/api/households");
 }
 
 export async function fetchSummary(month: string, categoryId?: number) {
