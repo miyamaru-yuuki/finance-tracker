@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import type { Expense, ExpenseCategory, ValidationError } from "./api-types";
+import type { BudgetSummary } from "./api";
 
 type ApiError =
   | { status: 404; message: string }
@@ -32,6 +33,14 @@ type PaginatedExpenses = {
     total: number;
   };
   links: Record<string, string | null>;
+};
+
+export type ReportSummary = {
+  month: string;
+  total_amount: number;
+  count: number;
+  by_category: Array<{ category_id: number; category_name: string; amount: number; count: number }>;
+  daily: Array<{ date: string; amount: number; count: number }>;
 };
 
 function isLocalDevHost(hostname: string): boolean {
@@ -134,4 +143,15 @@ export async function listApprovalQueue(params: ListExpenseParams = {}) {
 
 export async function listExpenseCategories() {
   return serverApiFetch<ExpenseCategory[]>("/api/expense-categories");
+}
+
+export async function fetchSummary(month: string, categoryId?: number) {
+  const search = new URLSearchParams({ month });
+  if (categoryId) search.set("category_id", String(categoryId));
+
+  return serverApiFetch<ReportSummary>(`/api/reports/summary?${search.toString()}`);
+}
+
+export async function fetchBudgetSummary(month: string) {
+  return serverApiFetch<BudgetSummary>(`/api/reports/budget-summary?${new URLSearchParams({ month }).toString()}`);
 }
