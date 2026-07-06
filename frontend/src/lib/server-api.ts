@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import type { Expense, ExpenseCategory, Household, ValidationError } from "./api-types";
-import type { Budget, BudgetSummary } from "./api";
+import type { AuditLog, Budget, BudgetSummary } from "./api";
 
 type ApiError =
   | { status: 404; message: string }
@@ -26,6 +26,27 @@ type ListExpenseParams = Partial<{
 
 type PaginatedExpenses = {
   data: Expense[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+  links: Record<string, string | null>;
+};
+
+type AuditLogParams = Partial<{
+  page: number;
+  per_page: number;
+  actor_id: number;
+  action: string;
+  target_type: string;
+  from: string;
+  to: string;
+}>;
+
+type PaginatedAuditLogs = {
+  data: AuditLog[];
   meta: {
     current_page: number;
     last_page: number;
@@ -155,6 +176,17 @@ export async function listBudgets(month?: string) {
 
 export async function listHouseholds() {
   return serverApiFetch<Household[]>("/api/households");
+}
+
+export async function listAuditLogs(params: AuditLogParams = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    search.set(key, String(value));
+  });
+  const qs = search.toString();
+
+  return serverApiFetch<PaginatedAuditLogs>(qs ? `/api/admin/audit-logs?${qs}` : "/api/admin/audit-logs");
 }
 
 export async function fetchSummary(month: string, categoryId?: number) {
