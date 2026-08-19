@@ -12,7 +12,7 @@ class ExpenseSeeder extends Seeder
     public function run(): void
     {
         $users = collect([
-            ['name' => 'ちはる', 'email' => 'demo@example.com', 'is_admin' => true],
+            ['name' => 'デモユーザー', 'email' => 'demo@example.com', 'is_admin' => true],
             ['name' => '健太', 'email' => 'kenta@example.com', 'is_admin' => false],
             ['name' => '美咲', 'email' => 'misaki@example.com', 'is_admin' => false],
             ['name' => '翔太', 'email' => 'shota@example.com', 'is_admin' => false],
